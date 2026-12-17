@@ -13,21 +13,27 @@
   </div>
 </template>
 <script lang="ts">
-import Vue from "vue";
+import { defineComponent } from "vue";
 import { getCurrentTab, okToInjectContentScript } from "../../utils";
-export default Vue.extend({
+import { useAccountsStore } from "../../store/Accounts";
+import { useNotificationStore } from "../../store/Notification";
+import { useStyleStore } from "../../store/Style";
+import { useCurrentViewStore } from "../../store/CurrentView";
+
+export default defineComponent({
   methods: {
     showInfo(page: string) {
-      if (this.$store.getters["accounts/currentlyEncrypted"]) {
-        this.$store.commit("notification/alert", this.i18n.phrase_incorrect);
+      if (useAccountsStore().currentlyEncrypted) {
+        useNotificationStore().alert(this.i18n.phrase_incorrect);
         return;
       }
-      this.$store.commit("style/showInfo");
-      this.$store.commit("currentView/changeView", page);
+      useStyleStore().showInfo();
+      useCurrentViewStore().changeView(page);
     },
     async beginCapture() {
-      if (this.$store.getters["accounts/currentlyEncrypted"]) {
-        this.$store.commit("notification/alert", this.i18n.phrase_incorrect);
+      const notificationStore = useNotificationStore();
+      if (useAccountsStore().currentlyEncrypted) {
+        notificationStore.alert(this.i18n.phrase_incorrect);
         return;
       }
 
@@ -46,7 +52,7 @@ export default Vue.extend({
         chrome.runtime.sendMessage({ action: "updateContentTab", data: tab });
         chrome.tabs.sendMessage(tab.id, { action: "capture" }, (result) => {
           if (result !== "beginCapture") {
-            this.$store.commit("notification/alert", this.i18n.capture_failed);
+            notificationStore.alert(this.i18n.capture_failed);
           } else {
             window.close();
           }

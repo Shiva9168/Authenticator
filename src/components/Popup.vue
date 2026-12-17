@@ -66,8 +66,8 @@
   </div>
 </template>
 <script lang="ts">
-import Vue from "vue";
-import { mapState } from "vuex";
+import { defineComponent } from "vue";
+import { mapState } from "pinia";
 
 import MainHeader from "./Popup/MainHeader.vue";
 import MainBody from "./Popup/MainBody.vue";
@@ -75,29 +75,26 @@ import MenuPage from "./Popup/MenuPage.vue";
 import PageHandler from "./Popup/PageHandler.vue";
 import NotificationHandler from "./Popup/NotificationHandler.vue";
 
-const computedPrototype = [
-  mapState("style", ["style"]),
-  mapState("menu", ["theme"]),
-  mapState("qr", ["qr"]),
-  mapState("notification", ["notification"]),
-];
+import { useStyleStore } from "../store/Style";
+import { useMenuStore } from "../store/Menu";
+import { useQrStore } from "../store/Qr";
+import { useNotificationStore } from "../store/Notification";
 
-let computed = {};
-
-for (const module of computedPrototype) {
-  Object.assign(computed, module);
-}
-
-export default Vue.extend({
+export default defineComponent({
   data: function () {
     return {
       hideoutline: true,
     };
   },
-  computed,
+  computed: {
+    ...mapState(useStyleStore, ["style"]),
+    ...mapState(useMenuStore, ["theme"]),
+    ...mapState(useQrStore, ["qr"]),
+    ...mapState(useNotificationStore, ["notification"]),
+  },
   methods: {
     hideQr() {
-      this.$store.commit("style/hideQr");
+      useStyleStore().hideQr();
     },
   },
   components: {

@@ -72,8 +72,13 @@
   </div>
 </template>
 <script lang="ts">
-import Vue from "vue";
+import { defineComponent } from "vue";
 import { syncTimeWithGoogle } from "../../syncTime";
+import { useMenuStore } from "../../store/Menu";
+import { useStyleStore } from "../../store/Style";
+import { useAccountsStore } from "../../store/Accounts";
+import { useNotificationStore } from "../../store/Notification";
+import { useCurrentViewStore } from "../../store/CurrentView";
 
 import IconArrowLeft from "../../../svg/arrow-left.svg";
 import IconInfo from "../../../svg/info.svg";
@@ -90,7 +95,7 @@ import IconClipboardCheck from "../../../svg/clipboard-check.svg";
 import { isFirefox, isSafari } from "../../browser";
 import { UserSettings } from "../../models/settings";
 
-export default Vue.extend({
+export default defineComponent({
   components: {
     IconArrowLeft,
     IconInfo,
@@ -107,7 +112,7 @@ export default Vue.extend({
   },
   computed: {
     version: function () {
-      return this.$store.state.menu.version;
+      return useMenuStore().version;
     },
     isSupported: {
       get(): boolean {
@@ -117,7 +122,7 @@ export default Vue.extend({
   },
   methods: {
     hideMenu() {
-      this.$store.commit("style/hideMenu");
+      useStyleStore().hideMenu();
     },
     openHelp() {
       let url = "https://otp.ee/chromeissues";
@@ -128,7 +133,7 @@ export default Vue.extend({
         url = "https://otp.ee/edgeissues";
       }
 
-      const feedbackURL = this.$store.state.menu.feedbackURL;
+      const feedbackURL = useMenuStore().feedbackURL;
       if (typeof feedbackURL === "string" && feedbackURL) {
         url = feedbackURL;
       }
@@ -140,14 +145,14 @@ export default Vue.extend({
       return;
     },
     showInfo(tab: string) {
-      if (this.$store.getters["accounts/currentlyEncrypted"]) {
+      if (useAccountsStore().currentlyEncrypted) {
         if (tab === "SetPasswordPage") {
-          this.$store.commit("notification/alert", this.i18n.phrase_incorrect);
+          useNotificationStore().alert(this.i18n.phrase_incorrect);
           return;
         }
       }
-      this.$store.commit("style/showInfo");
-      this.$store.commit("currentView/changeView", tab);
+      useStyleStore().showInfo();
+      useCurrentViewStore().changeView(tab);
       return;
     },
     syncClock() {
@@ -157,7 +162,7 @@ export default Vue.extend({
           if (granted) {
             await UserSettings.updateItems();
             const message = await syncTimeWithGoogle();
-            this.$store.commit("notification/alert", this.i18n[message]);
+            useNotificationStore().alert(this.i18n[message]);
           }
           return;
         }

@@ -30,14 +30,19 @@
   </div>
 </template>
 <script lang="ts">
-import Vue from "vue";
+import { defineComponent } from "vue";
 import { isChrome } from "../../browser";
 import { Drive } from "../../models/backup";
+import { Encryption } from "../../models/encryption";
 import { UserSettings } from "../../models/settings";
+import { useAccountsStore } from "../../store/Accounts";
+import { useBackupStore } from "../../store/Backup";
+import { useNotificationStore } from "../../store/Notification";
+import { useStyleStore } from "../../store/Style";
 
 const service = "drive";
 
-export default Vue.extend({
+export default defineComponent({
   data: function () {
     return {
       email: this.i18n.loading,
@@ -48,26 +53,27 @@ export default Vue.extend({
   },
   computed: {
     defaultEncryption: function () {
-      return this.$store.state.accounts.defaultEncryption;
+      return useAccountsStore().defaultEncryption;
     },
     isEncrypted: {
       get(): boolean {
         if (UserSettings.items[`${service}Encrypted`] === null) {
-          this.$store.commit("backup/setEnc", { service, value: true });
+          useBackupStore().setEnc({ service, value: true });
           UserSettings.items[`${service}Encrypted`] = true;
           UserSettings.commitItems();
           return true;
         }
-        return this.$store.state.backup.driveEncrypted;
+        return useBackupStore().driveEncrypted;
       },
       set(newValue: string) {
-        UserSettings.items.driveEncrypted = newValue === "true";
+        const boolVal = newValue === "true";
+        UserSettings.items.driveEncrypted = boolVal;
         UserSettings.commitItems();
-        this.$store.commit("backup/setEnc", { service, value: newValue });
+        useBackupStore().setEnc({ service, value: boolVal });
       },
     },
     backupToken: function () {
-      return this.$store.state.backup.driveToken;
+      return useBackupStore().driveToken;
     },
   },
   methods: {
@@ -75,50 +81,43 @@ export default Vue.extend({
       chrome.runtime.sendMessage({ action: service });
     },
     async backupLogout() {
-      await new Promise((resolve: (value: boolean) => void) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open(
-          "POST",
+      try {
+        await fetch(
           "https://accounts.google.com/o/oauth2/revoke?token=" +
-            UserSettings.items.driveToken
+            UserSettings.items.driveToken,
+          { method: "POST" }
         );
-        xhr.onreadystatechange = () => {
-          if (xhr.readyState === 4) {
-            if (isChrome) {
-              chrome.identity.removeCachedAuthToken(
-                { token: UserSettings.items.driveToken as string },
-                () => {
-                  resolve(true);
-                }
-              );
-            } else {
-              resolve(true);
-            }
-            return;
-          }
-        };
-        xhr.send();
-      });
+      } catch {
+        // ignore network error on revoke
+      }
+      if (isChrome && UserSettings.items.driveToken) {
+        await chrome.identity.removeCachedAuthToken({
+          token: UserSettings.items.driveToken,
+        });
+      }
       UserSettings.removeItem("driveToken");
-      this.$store.commit("backup/setToken", { service, value: false });
-      this.$store.commit("style/hideInfo");
+      useBackupStore().setToken({ service, value: false });
+      useStyleStore().hideInfo();
     },
     async backupUpload() {
+      const accountsStore = useAccountsStore();
+      const notificationStore = useNotificationStore();
       const drive = new Drive();
-      const response = await drive.upload(
-        this.$store.state.accounts.encryption
-      );
+      const encryption =
+        (accountsStore.encryption.get(
+          accountsStore.defaultEncryption
+        ) as Encryption) || new Encryption("", "");
+      const response = await drive.upload(encryption);
       if (response === true) {
-        this.$store.commit("notification/alert", this.i18n.updateSuccess);
+        notificationStore.alert(this.i18n.updateSuccess);
       } else if (UserSettings.items.driveRevoked === true) {
-        this.$store.commit(
-          "notification/alert",
+        notificationStore.alert(
           chrome.i18n.getMessage("token_revoked", ["Google Drive"])
         );
         UserSettings.removeItem("driveRevoked");
-        this.$store.commit("backup/setToken", { service, value: false });
+        useBackupStore().setToken({ service, value: false });
       } else {
-        this.$store.commit("notification/alert", this.i18n.updateFailure);
+        notificationStore.alert(this.i18n.updateFailure);
       }
     },
     async getUser() {

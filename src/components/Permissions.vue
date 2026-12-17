@@ -26,17 +26,17 @@
   </div>
 </template>
 <script lang="ts">
-import Vue from "vue";
+import { defineComponent } from "vue";
 import { Permission } from "../models/permission";
+import { usePermissionsStore } from "../store/Permissions";
 
-export default Vue.extend({
+export default defineComponent({
   computed: {
     permissions: function () {
-      return this.$store.state.permissions.permissions.filter(
-        (permission: Permission) => {
-          return this.showAllPermissions || permission.revocable;
-        }
-      );
+      const store = usePermissionsStore();
+      return store.permissions.filter((permission: Permission) => {
+        return this.showAllPermissions || permission.revocable;
+      });
     },
   },
   data: function () {
@@ -46,7 +46,7 @@ export default Vue.extend({
   },
   methods: {
     revoke(permissionId: string) {
-      this.$store.commit("permissions/revokePermission", permissionId);
+      usePermissionsStore().revokePermission(permissionId);
     },
   },
 });

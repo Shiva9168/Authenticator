@@ -15,9 +15,10 @@
   </div>
 </template>
 <script lang="ts">
-import Vue from "vue";
+import { defineComponent } from "vue";
+import { useAccountsStore } from "../../store/Accounts";
 
-export default Vue.extend({
+export default defineComponent({
   data: function () {
     return {
       password: "",
@@ -25,12 +26,12 @@ export default Vue.extend({
   },
   computed: {
     wrongPassword() {
-      return this.$store.state.accounts.wrongPassword;
+      return useAccountsStore().wrongPassword;
     },
   },
   methods: {
     async applyPassphrase() {
-      await this.$store.dispatch("accounts/applyPassphrase", this.password);
+      await useAccountsStore().applyPassphrase(this.password);
       const firstEntry = document.querySelector(
         ".entry[tabindex='0']"
       ) as HTMLElement;

@@ -40,13 +40,18 @@
   </div>
 </template>
 <script lang="ts">
-import Vue from "vue";
+import { defineComponent } from "vue";
 import { OneDrive } from "../../models/backup";
+import { Encryption } from "../../models/encryption";
 import { UserSettings } from "../../models/settings";
+import { useAccountsStore } from "../../store/Accounts";
+import { useBackupStore } from "../../store/Backup";
+import { useNotificationStore } from "../../store/Notification";
+import { useStyleStore } from "../../store/Style";
 
 const service = "onedrive";
 
-export default Vue.extend({
+export default defineComponent({
   data: function () {
     return {
       email: this.i18n.loading,
@@ -57,26 +62,27 @@ export default Vue.extend({
   },
   computed: {
     defaultEncryption: function () {
-      return this.$store.state.accounts.defaultEncryption;
+      return useAccountsStore().defaultEncryption;
     },
     isEncrypted: {
       get(): boolean {
         if (UserSettings.items.oneDriveEncrypted === null) {
-          this.$store.commit("backup/setEnc", { service, value: true });
+          useBackupStore().setEnc({ service, value: true });
           UserSettings.items.oneDriveEncrypted = true;
           UserSettings.commitItems();
           return true;
         }
-        return this.$store.state.backup.driveEncrypted;
+        return useBackupStore().oneDriveEncrypted;
       },
       set(newValue: string) {
-        UserSettings.items.driveEncrypted = newValue === "true";
+        const boolVal = newValue === "true";
+        UserSettings.items.oneDriveEncrypted = boolVal;
         UserSettings.commitItems();
-        this.$store.commit("backup/setEnc", { service, value: newValue });
+        useBackupStore().setEnc({ service, value: boolVal });
       },
     },
     backupToken: function () {
-      return this.$store.state.backup.oneDriveToken;
+      return useBackupStore().oneDriveToken;
     },
   },
   methods: {
@@ -93,25 +99,28 @@ export default Vue.extend({
       UserSettings.items.oneDriveToken = undefined;
       UserSettings.items.oneDriveRefreshToken = undefined;
       UserSettings.commitItems();
-      this.$store.commit("backup/setToken", { service, value: false });
-      this.$store.commit("style/hideInfo");
+      useBackupStore().setToken({ service, value: false });
+      useStyleStore().hideInfo();
     },
     async backupUpload() {
+      const accountsStore = useAccountsStore();
+      const notificationStore = useNotificationStore();
       const oneDrive = new OneDrive();
-      const response = await oneDrive.upload(
-        this.$store.state.accounts.encryption
-      );
+      const encryption =
+        (accountsStore.encryption.get(
+          accountsStore.defaultEncryption
+        ) as Encryption) || new Encryption("", "");
+      const response = await oneDrive.upload(encryption);
       if (response === true) {
-        this.$store.commit("notification/alert", this.i18n.updateSuccess);
+        notificationStore.alert(this.i18n.updateSuccess);
       } else if (UserSettings.items.oneDriveRevoked === true) {
-        this.$store.commit(
-          "notification/alert",
+        notificationStore.alert(
           chrome.i18n.getMessage("token_revoked", ["OneDrive"])
         );
         UserSettings.removeItem("oneDriveRevoked");
-        this.$store.commit("backup/setToken", { service, value: false });
+        useBackupStore().setToken({ service, value: false });
       } else {
-        this.$store.commit("notification/alert", this.i18n.updateFailure);
+        notificationStore.alert(this.i18n.updateFailure);
       }
     },
     async getUser() {

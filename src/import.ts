@@ -1,20 +1,22 @@
-import Vue from "vue";
+import { createApp } from "vue";
 import ImportView from "./components/Import.vue";
 import CommonComponents from "./components/common/index";
 import { loadI18nMessages } from "./store/i18n";
 
 import { Encryption } from "./models/encryption";
+import { decryptV4, deriveAesGcmKey, isV4Envelope } from "./models/crypto-v4";
 import { EntryStorage } from "./models/storage";
 import { getOTPAuthPerLineFromOPTAuthMigration } from "./models/migration";
 import * as CryptoJS from "crypto-js";
 
 async function init() {
-  // i18n
-  Vue.prototype.i18n = await loadI18nMessages();
+  const i18n = await loadI18nMessages();
+  const app = createApp(ImportView);
+  app.config.globalProperties.i18n = i18n;
 
   // Load common components globally
   for (const component of CommonComponents) {
-    Vue.component(component.name, component.component);
+    app.component(component.name, component.component);
   }
 
   // Load entries to global
@@ -31,16 +33,14 @@ async function init() {
     }
   }
 
-  Vue.prototype.$entries = entries;
-  Vue.prototype.$encryption = encryption;
+  app.config.globalProperties.$entries = entries;
+  app.config.globalProperties.$encryption = encryption;
 
-  const instance = new Vue({
-    render: (h) => h(ImportView),
-  }).$mount("#import");
+  app.mount("#import");
 
   // Set title
   try {
-    document.title = instance.i18n.extName;
+    document.title = i18n.extName;
   } catch (e) {
     console.error(e);
   }
@@ -90,13 +90,23 @@ export async function decryptBackupData(
         continue;
       }
 
+      let decryptedJson: string | null = null;
+      if (isV4Envelope(unknownStorageItem.data)) {
+        const key = await deriveAesGcmKey(decryptKey, unknownStorageItem.keyId);
+        decryptedJson = await decryptV4(unknownStorageItem.data, key);
+      } else {
+        decryptedJson = CryptoJS.AES.decrypt(
+          unknownStorageItem.data,
+          decryptKey
+        ).toString(CryptoJS.enc.Utf8);
+      }
+      if (!decryptedJson) {
+        continue;
+      }
+
       storageItem = {
         ...unknownStorageItem,
-        ...JSON.parse(
-          CryptoJS.AES.decrypt(unknownStorageItem.data, decryptKey).toString(
-            CryptoJS.enc.Utf8
-          )
-        ),
+        ...JSON.parse(decryptedJson),
         encrypted: false,
       };
     } else {

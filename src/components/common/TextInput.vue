@@ -4,20 +4,28 @@
     <input
       :type="type ? type : 'text'"
       class="input"
-      :value="value"
-      @input="$emit('input', $event.target.value)"
+      :value="modelValue !== undefined ? modelValue : value"
+      @input="onInput"
       @keyup.enter="$emit('enter')"
       ref="textInput"
     />
   </div>
 </template>
 <script lang="ts">
-import Vue from "vue";
+import { defineComponent } from "vue";
 
-export default Vue.extend({
-  props: ["label", "value", "type", "autofocus"],
+export default defineComponent({
+  props: ["label", "value", "modelValue", "type", "autofocus"],
+  emits: ["update:modelValue", "input", "enter"],
+  methods: {
+    onInput(event: Event) {
+      const target = event.target as HTMLInputElement;
+      this.$emit("update:modelValue", target.value);
+      this.$emit("input", target.value);
+    },
+  },
   mounted() {
-    if (!this.$props.autofocus) {
+    if (!this.autofocus) {
       return;
     }
     const textInput = this.$refs.textInput;

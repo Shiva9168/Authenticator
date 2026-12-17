@@ -72,9 +72,15 @@
   </div>
 </template>
 <script lang="ts">
-import Vue from "vue";
-import { mapState } from "vuex";
+import { defineComponent } from "vue";
+import { mapState } from "pinia";
 import { getCurrentTab, okToInjectContentScript } from "../../utils";
+import { useStyleStore } from "../../store/Style";
+import { useAccountsStore } from "../../store/Accounts";
+import { useBackupStore } from "../../store/Backup";
+import { useMenuStore } from "../../store/Menu";
+import { useCurrentViewStore } from "../../store/CurrentView";
+import { useNotificationStore } from "../../store/Notification";
 
 // Icons
 import IconCog from "../../../svg/cog.svg";
@@ -86,20 +92,16 @@ import IconCheck from "../../../svg/check.svg";
 import IconPlus from "../../../svg/plus.svg";
 import { isFirefox } from "../../browser";
 
-const computedPrototype = [
-  mapState("style", ["style"]),
-  mapState("accounts", ["defaultEncryption"]),
-  mapState("backup", ["driveToken", "dropboxToken", "oneDriveToken"]),
-];
-
-let computed = {};
-
-for (const module of computedPrototype) {
-  Object.assign(computed, module);
-}
-
-export default Vue.extend({
-  computed,
+export default defineComponent({
+  computed: {
+    ...mapState(useStyleStore, ["style"]),
+    ...mapState(useAccountsStore, ["defaultEncryption"]),
+    ...mapState(useBackupStore, [
+      "driveToken",
+      "dropboxToken",
+      "oneDriveToken",
+    ]),
+  },
   methods: {
     isPopup() {
       const params = new URLSearchParams(document.location.search.substring(1));
@@ -121,40 +123,40 @@ export default Vue.extend({
       window.close();
     },
     showMenu() {
-      this.$store.commit("style/showMenu");
+      useStyleStore().showMenu();
     },
     showInfo(page: string) {
+      const menuStore = useMenuStore();
+      const accountsStore = useAccountsStore();
       if (page === "AddMethodPage") {
-        if (
-          this.$store.state.menu.enforcePassword &&
-          !this.$store.state.accounts.defaultEncryption
-        ) {
+        if (menuStore.enforcePassword && !accountsStore.defaultEncryption) {
           page = "SetPasswordPage";
         }
       }
-      this.$store.commit("style/showInfo");
-      this.$store.commit("currentView/changeView", page);
+      useStyleStore().showInfo();
+      useCurrentViewStore().changeView(page);
     },
     editEntry() {
-      this.$store.commit("style/toggleEdit");
-      this.$store.commit("accounts/stopFilter");
+      useStyleStore().toggleEdit();
+      useAccountsStore().stopFilter();
     },
     lock() {
       chrome.runtime.sendMessage({ action: "lock" }, window.close);
       return;
     },
     async beginCapture() {
-      if (
-        this.$store.state.menu.enforcePassword &&
-        !this.$store.state.accounts.defaultEncryption
-      ) {
-        this.$store.commit("style/showInfo");
-        this.$store.commit("currentView/changeView", "SetPasswordPage");
+      const menuStore = useMenuStore();
+      const accountsStore = useAccountsStore();
+      const notificationStore = useNotificationStore();
+
+      if (menuStore.enforcePassword && !accountsStore.defaultEncryption) {
+        useStyleStore().showInfo();
+        useCurrentViewStore().changeView("SetPasswordPage");
         return;
       }
 
-      if (this.$store.getters["accounts/currentlyEncrypted"]) {
-        this.$store.commit("notification/alert", this.i18n.phrase_incorrect);
+      if (accountsStore.currentlyEncrypted) {
+        notificationStore.alert(this.i18n.phrase_incorrect);
         return;
       }
 
@@ -172,10 +174,7 @@ export default Vue.extend({
 
         if (tab.url?.startsWith("file:")) {
           if (
-            await this.$store.dispatch(
-              "notification/confirm",
-              this.i18n.capture_local_file_failed
-            )
+            await notificationStore.confirm(this.i18n.capture_local_file_failed)
           ) {
             window.open("import.html?QrImport", "_blank");
             return;
@@ -185,7 +184,7 @@ export default Vue.extend({
         chrome.runtime.sendMessage({ action: "updateContentTab", data: tab });
         chrome.tabs.sendMessage(tab.id, { action: "capture" }, (result) => {
           if (result !== "beginCapture") {
-            this.$store.commit("notification/alert", this.i18n.capture_failed);
+            notificationStore.alert(this.i18n.capture_failed);
           } else {
             window.close();
           }

@@ -3,103 +3,90 @@ import * as chai from "chai";
 import * as sinon from "sinon";
 import * as sinonChai from "sinon-chai";
 
-import { mount, createLocalVue } from "@vue/test-utils";
-import Vuex, { Store } from "vuex";
+import type { Component } from "vue";
+import { mount } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
 import CommonComponents from "../../../components/common/index";
 
 import EnterPasswordPage from "../../../components/Popup/EnterPasswordPage.vue";
+import { useAccountsStore } from "../../../store/Accounts";
 import { loadI18nMessages } from "../../../store/i18n";
 
-const should = chai.should();
+chai.should();
 chai.use(sinonChai);
 mocha.setup("bdd");
-const localVue = createLocalVue();
 
 describe("EnterPasswordPage", () => {
-  before(async () => {
-    localVue.prototype.i18n = await loadI18nMessages();
-    localVue.use(Vuex);
-    for (const component of CommonComponents) {
-      localVue.component(component.name, component.component);
-    }
-  });
+  let i18n: { [key: string]: string };
+  let pinia: ReturnType<typeof createPinia>;
+  let applyPassphraseStub: sinon.SinonSpy;
 
-  let storeOpts = {
-    modules: {
-      accounts: {
-        actions: {
-          applyPassphrase: sinon.fake(),
-        },
-        state: {
-          wrongPassword: false,
-        },
-        namespaced: true,
-      },
-    },
-  };
-  let store: Store<typeof storeOpts>;
+  const commonComponentsMap: Record<string, Component> = {};
+  for (const component of CommonComponents) {
+    commonComponentsMap[component.name] = component.component;
+  }
+
+  before(async () => {
+    i18n = await loadI18nMessages();
+  });
 
   beforeEach(() => {
-    // TODO: find a nicer var
-    storeOpts.modules.accounts.actions.applyPassphrase.resetHistory();
-    store = new Vuex.Store(storeOpts);
+    pinia = createPinia();
+    setActivePinia(pinia);
+    const accountsStore = useAccountsStore();
+    applyPassphraseStub = sinon
+      .stub(accountsStore, "applyPassphrase")
+      .resolves();
   });
 
-  it("should apply password when button is clicked", async () => {
-    const wrapper = mount(EnterPasswordPage, { store, localVue });
+  const mountPage = (attachTo?: HTMLElement) =>
+    mount(EnterPasswordPage, {
+      attachTo,
+      global: {
+        plugins: [pinia],
+        components: commonComponentsMap,
+        mocks: { i18n },
+      },
+    });
 
+  it("should apply password when button is clicked", async () => {
+    const wrapper = mountPage();
     const passwordInput = wrapper.find("input");
     const passwordButton = wrapper.find("button");
 
-    passwordInput.setValue("somePassword");
+    await passwordInput.setValue("somePassword");
     await passwordButton.trigger("click");
-    storeOpts.modules.accounts.actions.applyPassphrase.should.have.been.calledWith(
-      sinon.match.any,
-      "somePassword"
-    );
+    applyPassphraseStub.should.have.been.calledWith("somePassword");
   });
 
   it("should apply password when enter is pressed", async () => {
-    const wrapper = mount(EnterPasswordPage, { store, localVue });
-
+    const wrapper = mountPage();
     const passwordInput = wrapper.find("input");
 
-    passwordInput.setValue("anotherPassword");
+    await passwordInput.setValue("anotherPassword");
     await passwordInput.trigger("keyup.enter");
-    storeOpts.modules.accounts.actions.applyPassphrase.should.have.been.calledWith(
-      sinon.match.any,
-      "anotherPassword"
-    );
+    applyPassphraseStub.should.have.been.calledWith("anotherPassword");
   });
 
   it("should autofocus password input", () => {
-    const wrapper = mount(EnterPasswordPage, {
-      store,
-      localVue,
-      attachToDocument: true,
-    });
-
+    const wrapper = mountPage(document.body);
     const passwordInput = wrapper.find("input");
 
     passwordInput.element.should.eq(document.activeElement);
+    wrapper.unmount();
   });
 
   it("should not show incorrect password message", () => {
-    const wrapper = mount(EnterPasswordPage, { store, localVue });
-
+    const wrapper = mountPage();
     const errorText = wrapper.find("label.warning");
 
     errorText.isVisible().should.be.false;
   });
 
   context("Incorrect password was entered", () => {
-    before(() => {
-      storeOpts.modules.accounts.state.wrongPassword = true;
-    });
-
     it("should show incorrect password message", () => {
-      const wrapper = mount(EnterPasswordPage, { store, localVue });
-
+      useAccountsStore().wrongPassword = true;
+      const wrapper = mountPage();
       const errorText = wrapper.find("label.warning");
 
       errorText.isVisible().should.be.true;

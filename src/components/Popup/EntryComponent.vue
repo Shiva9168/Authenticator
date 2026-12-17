@@ -86,13 +86,19 @@
   </a>
 </template>
 <script lang="ts">
-import Vue from "vue";
-import { mapState } from "vuex";
+import { defineComponent } from "vue";
+import { mapState } from "pinia";
 import * as QRGen from "qrcode-generator";
 import { OTPEntry, OTPType, CodeState, OTPAlgorithm } from "../../models/otp";
 import { UserSettings } from "../../models/settings";
 import { EntryStorage } from "../../models/storage";
 import { getCurrentTab, okToInjectContentScript } from "../../utils";
+import { useAccountsStore } from "../../store/Accounts";
+import { useStyleStore } from "../../store/Style";
+import { useMenuStore } from "../../store/Menu";
+import { useNotificationStore } from "../../store/Notification";
+import { useQrStore } from "../../store/Qr";
+import { useCurrentViewStore } from "../../store/CurrentView";
 
 import IconMinusCircle from "../../../svg/minus-circle.svg";
 import IconRedo from "../../../svg/redo.svg";
@@ -100,26 +106,18 @@ import IconQr from "../../../svg/qrcode.svg";
 import IconBars from "../../../svg/bars.svg";
 import IconPin from "../../../svg/pin.svg";
 
-const computedPrototype = [
-  mapState("accounts", [
-    "OTPType",
-    "sectorStart",
-    "sectorOffset",
-    "second",
-    "encryption",
-  ]),
-  mapState("style", ["style"]),
-  mapState("menu", ["theme"]),
-];
-
-let computed = {};
-
-for (const module of computedPrototype) {
-  Object.assign(computed, module);
-}
-
-export default Vue.extend({
-  computed,
+export default defineComponent({
+  computed: {
+    ...mapState(useAccountsStore, [
+      "OTPType",
+      "sectorStart",
+      "sectorOffset",
+      "second",
+      "encryption",
+    ]),
+    ...mapState(useStyleStore, ["style"]),
+    ...mapState(useMenuStore, ["theme"]),
+  },
   props: {
     entry: OTPEntry,
     tabindex: Number,
@@ -134,7 +132,7 @@ export default Vue.extend({
     },
     shouldShowQrIcon(entry: OTPEntry) {
       return (
-        !this.$store.state.menu.exportDisabled &&
+        !useMenuStore().exportDisabled &&
         entry.secret !== null &&
         entry.type !== OTPType.battle &&
         entry.type !== OTPType.steam
@@ -165,42 +163,43 @@ export default Vue.extend({
       return new Array(entry.digits).fill("\u2022").join("");
     },
     async removeEntry(entry: OTPEntry) {
-      if (
-        await this.$store.dispatch(
-          "notification/confirm",
-          this.i18n.confirm_delete
-        )
-      ) {
+      if (await useNotificationStore().confirm(this.i18n.confirm_delete)) {
         await entry.delete();
-        await this.$store.dispatch("accounts/deleteCode", entry.hash);
+        await useAccountsStore().deleteCode(entry.hash);
       }
       return;
     },
     async pin(entry: OTPEntry) {
-      this.$store.commit("accounts/pinEntry", entry);
-      await EntryStorage.set(this.$store.state.accounts.entries);
+      const accountsStore = useAccountsStore();
+      accountsStore.pinEntry(entry);
+      await EntryStorage.set(accountsStore.entries as OTPEntry[]);
       const codesEl = document.getElementById("codes") as HTMLDivElement;
       codesEl.scrollTop = 0;
     },
     showQr(entry: OTPEntry) {
-      this.$store.commit("qr/setQr", getQrUrl(entry));
-      this.$store.commit("style/showQr");
+      useQrStore().setQr(getQrUrl(entry));
+      useStyleStore().showQr();
       return;
     },
     async nextCode(entry: OTPEntry) {
-      if (this.$store.state.style.hotpDisabled) {
+      const styleStore = useStyleStore();
+      if (styleStore.style.hotpDisabled) {
         return;
       }
-      this.$store.commit("style/toggleHotpDisabled");
+      styleStore.toggleHotpDisabled();
       await entry.next();
       setTimeout(() => {
-        this.$store.commit("style/toggleHotpDisabled");
+        styleStore.toggleHotpDisabled();
       }, 3000);
       return;
     },
     async copyCode(entry: OTPEntry) {
+      const styleStore = useStyleStore();
+      const menuStore = useMenuStore();
+      const notificationStore = useNotificationStore();
+
       if (
-        this.$store.state.style.style.isEditing ||
+        styleStore.style.isEditing ||
         entry.code === CodeState.Invalid ||
         entry.code.startsWith("&bull;")
       ) {
@@ -208,8 +207,8 @@ export default Vue.extend({
       }
 
       if (entry.code === CodeState.Encrypted) {
-        this.$store.commit("style/showInfo", true);
-        this.$store.commit("currentView/changeView", "EnterPasswordPage");
+        styleStore.showInfo(true);
+        useCurrentViewStore().changeView("EnterPasswordPage");
         return;
       }
 
@@ -224,7 +223,7 @@ export default Vue.extend({
               return;
             }
 
-            if (this.$store.state.menu.useAutofill) {
+            if (menuStore.useAutofill) {
               await insertContentScript();
               const tab = await getCurrentTab();
               if (tab && tab.id) {
@@ -254,10 +253,7 @@ export default Vue.extend({
               lastActiveElement.focus();
             }
 
-            this.$store.dispatch(
-              "notification/ephermalMessage",
-              this.i18n.copied
-            );
+            notificationStore.ephermalMessage(this.i18n.copied);
 
             const clearDelay = Number(
               UserSettings.items.clipboardClearSeconds || 0

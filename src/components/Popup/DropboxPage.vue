@@ -30,13 +30,18 @@
   </div>
 </template>
 <script lang="ts">
-import Vue from "vue";
+import { defineComponent } from "vue";
 import { Dropbox } from "../../models/backup";
+import { Encryption } from "../../models/encryption";
 import { UserSettings } from "../../models/settings";
+import { useAccountsStore } from "../../store/Accounts";
+import { useBackupStore } from "../../store/Backup";
+import { useNotificationStore } from "../../store/Notification";
+import { useStyleStore } from "../../store/Style";
 
 const service = "dropbox";
 
-export default Vue.extend({
+export default defineComponent({
   data: function () {
     return {
       email: this.i18n.loading,
@@ -47,26 +52,27 @@ export default Vue.extend({
   },
   computed: {
     defaultEncryption: function () {
-      return this.$store.state.accounts.defaultEncryption;
+      return useAccountsStore().defaultEncryption;
     },
     isEncrypted: {
       get(): boolean {
         if (UserSettings.items[`${service}Encrypted`] === null) {
-          this.$store.commit("backup/setEnc", { service, value: true });
+          useBackupStore().setEnc({ service, value: true });
           UserSettings.items[`${service}Encrypted`] = true;
           UserSettings.commitItems();
           return true;
         }
-        return this.$store.state.backup.dropboxEncrypted;
+        return useBackupStore().dropboxEncrypted;
       },
       set(newValue: string) {
-        UserSettings.items.dropboxEncrypted = newValue === "true";
+        const boolVal = newValue === "true";
+        UserSettings.items.dropboxEncrypted = boolVal;
         UserSettings.commitItems();
-        this.$store.commit("backup/setEnc", { service, value: newValue });
+        useBackupStore().setEnc({ service, value: boolVal });
       },
     },
     backupToken: function () {
-      return this.$store.state.backup.dropboxToken;
+      return useBackupStore().dropboxToken;
     },
   },
   methods: {
@@ -74,39 +80,39 @@ export default Vue.extend({
       chrome.runtime.sendMessage({ action: service });
     },
     async backupLogout() {
-      await new Promise((resolve: (value: boolean) => void) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open("POST", "https://api.dropboxapi.com/2/auth/token/revoke");
-        xhr.setRequestHeader(
-          "Authorization",
-          "Bearer " + UserSettings.items.dropboxToken
-        );
-        xhr.onreadystatechange = () => {
-          if (xhr.readyState === 4) {
-            resolve(true);
-            return;
-          }
-        };
-        xhr.send();
-      });
+      try {
+        await fetch("https://api.dropboxapi.com/2/auth/token/revoke", {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + UserSettings.items.dropboxToken,
+          },
+        });
+      } catch {
+        // ignore network error on revoke
+      }
       UserSettings.removeItem(`${service}Token`);
-      this.$store.commit("backup/setToken", { service, value: false });
-      this.$store.commit("style/hideInfo");
+      useBackupStore().setToken({ service, value: false });
+      useStyleStore().hideInfo();
     },
     async backupUpload() {
+      const accountsStore = useAccountsStore();
+      const notificationStore = useNotificationStore();
       const dbox = new Dropbox();
-      const response = await dbox.upload(this.$store.state.accounts.encryption);
+      const encryption =
+        (accountsStore.encryption.get(
+          accountsStore.defaultEncryption
+        ) as Encryption) || new Encryption("", "");
+      const response = await dbox.upload(encryption);
       if (response === true) {
-        this.$store.commit("notification/alert", this.i18n.updateSuccess);
+        notificationStore.alert(this.i18n.updateSuccess);
       } else if (UserSettings.items.dropboxRevoked === true) {
-        this.$store.commit(
-          "notification/alert",
+        notificationStore.alert(
           chrome.i18n.getMessage("token_revoked", ["Dropbox"])
         );
         UserSettings.removeItem("dropboxToken");
-        this.$store.commit("backup/setToken", { service, value: false });
+        useBackupStore().setToken({ service, value: false });
       } else {
-        this.$store.commit("notification/alert", this.i18n.updateFailure);
+        notificationStore.alert(this.i18n.updateFailure);
       }
     },
     async getUser() {

@@ -28,10 +28,15 @@
   </div>
 </template>
 <script lang="ts">
-import Vue from "vue";
+import { defineComponent } from "vue";
 import { verifyPasswordUsingKeyID } from "../../models/password";
+import { useMenuStore } from "../../store/Menu";
+import { useAccountsStore } from "../../store/Accounts";
+import { useCurrentViewStore } from "../../store/CurrentView";
+import { useNotificationStore } from "../../store/Notification";
+import { useStyleStore } from "../../store/Style";
 
-export default Vue.extend({
+export default defineComponent({
   data: function () {
     return {
       phrase: "",
@@ -41,33 +46,36 @@ export default Vue.extend({
   },
   computed: {
     enforcePassword: function () {
-      return this.$store.state.menu.enforcePassword;
+      return useMenuStore().enforcePassword;
     },
     passwordPolicy: function () {
-      if (!this.$store.state.menu.passwordPolicy) {
+      const policy = useMenuStore().passwordPolicy;
+      if (!policy) {
         return null;
       }
 
       try {
-        return new RegExp(this.$store.state.menu.passwordPolicy);
+        return new RegExp(policy);
       } catch {
         console.warn(
           "Invalid password policy. The password policy is not a valid regular expression.",
-          this.$store.state.menu.passwordPolicy
+          policy
         );
         return null;
       }
     },
     passwordPolicyHint: function () {
-      return this.$store.state.menu.passwordPolicyHint;
+      return useMenuStore().passwordPolicyHint;
     },
     defaultEncryption: function (): string | undefined {
-      return this.$store.state.accounts.defaultEncryption;
+      return useAccountsStore().defaultEncryption;
     },
   },
   methods: {
     async removePassphrase() {
-      this.$store.commit("currentView/changeView", "LoadingPage");
+      const currentViewStore = useCurrentViewStore();
+      const notificationStore = useNotificationStore();
+      currentViewStore.changeView("LoadingPage");
 
       if (this.defaultEncryption) {
         const isCorrectPassword = await verifyPasswordUsingKeyID(
@@ -75,18 +83,21 @@ export default Vue.extend({
           this.currentPhrase
         );
         if (!isCorrectPassword) {
-          this.$store.commit("notification/alert", this.i18n.phrase_not_match);
-          this.$store.commit("currentView/changeView", "SetPasswordPage");
+          notificationStore.alert(this.i18n.phrase_not_match);
+          currentViewStore.changeView("SetPasswordPage");
           return;
         }
       }
 
-      await this.$store.dispatch("accounts/changePassphrase", "");
-      this.$store.commit("notification/alert", this.i18n.updateSuccess);
-      this.$store.commit("style/hideInfo");
+      await useAccountsStore().changePassphrase("");
+      notificationStore.alert(this.i18n.updateSuccess);
+      useStyleStore().hideInfo();
       return;
     },
     async changePassphrase() {
+      const currentViewStore = useCurrentViewStore();
+      const notificationStore = useNotificationStore();
+
       if (this.phrase === "") {
         return;
       }
@@ -94,16 +105,16 @@ export default Vue.extend({
       if (this.passwordPolicy && !this.passwordPolicy.test(this.phrase)) {
         const hint =
           this.passwordPolicyHint || this.i18n.password_policy_default_hint;
-        this.$store.commit("notification/alert", hint);
+        notificationStore.alert(hint);
         return;
       }
 
       if (this.phrase !== this.confirm) {
-        this.$store.commit("notification/alert", this.i18n.phrase_not_match);
+        notificationStore.alert(this.i18n.phrase_not_match);
         return;
       }
 
-      this.$store.commit("currentView/changeView", "LoadingPage");
+      currentViewStore.changeView("LoadingPage");
 
       if (this.defaultEncryption) {
         const isCorrectPassword = await verifyPasswordUsingKeyID(
@@ -111,15 +122,15 @@ export default Vue.extend({
           this.currentPhrase
         );
         if (!isCorrectPassword) {
-          this.$store.commit("notification/alert", this.i18n.phrase_wrong);
-          this.$store.commit("currentView/changeView", "SetPasswordPage");
+          notificationStore.alert(this.i18n.phrase_wrong);
+          currentViewStore.changeView("SetPasswordPage");
           return;
         }
       }
 
-      await this.$store.dispatch("accounts/changePassphrase", this.phrase);
-      this.$store.commit("notification/alert", this.i18n.updateSuccess);
-      this.$store.commit("style/hideInfo");
+      await useAccountsStore().changePassphrase(this.phrase);
+      notificationStore.alert(this.i18n.updateSuccess);
+      useStyleStore().hideInfo();
       return;
     },
   },

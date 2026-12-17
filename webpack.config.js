@@ -39,7 +39,10 @@ module.exports = {
       },
       {
         test: /\.svg$/,
-        loader: 'vue-svg-loader'
+        use: [
+          "vue-loader",
+          path.resolve(__dirname, "scripts/vue3-svg-loader.js"),
+        ],
       },
       {
         test: /\.(png|jpe?g|gif)$/,
@@ -54,13 +57,7 @@ module.exports = {
   },
   plugins: [
     new VueLoaderPlugin(),
-    new ForkTsCheckerWebpackPlugin({
-      typescript: {
-        extensions: {
-          vue: true
-        }
-      }
-    })
+    new ForkTsCheckerWebpackPlugin()
   ],
   resolve: {
     extensions: [

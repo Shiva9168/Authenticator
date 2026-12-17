@@ -69,14 +69,23 @@
   </div>
 </template>
 <script lang="ts">
-import Vue from "vue";
+import { defineComponent } from "vue";
 import { isSafari } from "../../browser";
+import { useAccountsStore } from "../../store/Accounts";
+import { useMenuStore } from "../../store/Menu";
+import { useStyleStore } from "../../store/Style";
+import { useCurrentViewStore } from "../../store/CurrentView";
 
-export default Vue.extend({
+export default defineComponent({
   data: function () {
-    const exportData = this.$store.state.accounts.exportData;
-    const exportEncData = this.$store.state.accounts.exportEncData;
-    const key = this.$store.state.accounts.key;
+    const accountsStore = useAccountsStore();
+    const exportData = accountsStore.exportData as {
+      [h: string]: RawOTPStorage;
+    };
+    const exportEncData = accountsStore.exportEncData as {
+      [h: string]: RawOTPStorage;
+    };
+    const key = accountsStore.keys;
 
     return {
       unsupportedAccounts: hasUnsupportedAccounts(exportData),
@@ -87,16 +96,16 @@ export default Vue.extend({
   },
   computed: {
     defaultEncryption: function () {
-      return this.$store.state.accounts.defaultEncryption;
+      return useAccountsStore().defaultEncryption;
     },
     exportDisabled: function () {
-      return this.$store.state.menu.exportDisabled;
+      return useMenuStore().exportDisabled;
     },
     currentlyEncrypted: function () {
-      return this.$store.getters["accounts/currentlyEncrypted"];
+      return useAccountsStore().currentlyEncrypted;
     },
     backupDisabled: function () {
-      return this.$store.state.menu.backupDisabled;
+      return useMenuStore().backupDisabled;
     },
     isDataLinkSupported: function () {
       return !isSafari;
@@ -112,8 +121,8 @@ export default Vue.extend({
           { origins: ["https://*.dropboxapi.com/*"] },
           async (granted) => {
             if (granted) {
-              this.$store.commit("style/showInfo");
-              this.$store.commit("currentView/changeView", tab);
+              useStyleStore().showInfo();
+              useCurrentViewStore().changeView(tab);
             }
           }
         );
@@ -128,8 +137,8 @@ export default Vue.extend({
           },
           async (granted) => {
             if (granted) {
-              this.$store.commit("style/showInfo");
-              this.$store.commit("currentView/changeView", tab);
+              useStyleStore().showInfo();
+              useCurrentViewStore().changeView(tab);
             }
             return;
           }
@@ -145,8 +154,8 @@ export default Vue.extend({
           },
           async (granted) => {
             if (granted) {
-              this.$store.commit("style/showInfo");
-              this.$store.commit("currentView/changeView", tab);
+              useStyleStore().showInfo();
+              useCurrentViewStore().changeView(tab);
             }
             return;
           }
@@ -155,18 +164,25 @@ export default Vue.extend({
       }
     },
     downloadBackUpOneLineOtpAuthFile() {
-      const exportData = this.$store.state.accounts.exportData;
+      const exportData = useAccountsStore().exportData as {
+        [h: string]: RawOTPStorage;
+      };
       const t = getOneLineOtpBackupFile(exportData);
       window.open(t);
     },
     downloadBackUpExportFile() {
-      const exportData = this.$store.state.accounts.exportData;
+      const exportData = useAccountsStore().exportData as {
+        [h: string]: RawOTPStorage;
+      };
       const t = getBackupFile(exportData);
       window.open(t);
     },
     downloadBackUpExportEncryptedFile() {
-      const exportEncData = this.$store.state.accounts.exportEncData;
-      const key = this.$store.state.accounts.key;
+      const accountsStore = useAccountsStore();
+      const exportEncData = accountsStore.exportEncData as {
+        [h: string]: RawOTPStorage;
+      };
+      const key = accountsStore.keys;
       const t = getBackupFile(exportEncData, key);
       window.open(t);
     },

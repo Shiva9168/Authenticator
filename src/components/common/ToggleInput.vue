@@ -4,22 +4,30 @@
     <input
       class="checkbox"
       type="checkbox"
-      :checked="checked"
-      @change="$emit('change', $event.target.checked)"
+      :checked="modelValue !== undefined ? modelValue : checked"
+      @change="onChange"
     />
   </div>
 </template>
 <script lang="ts">
-import Vue from "vue";
+import { defineComponent } from "vue";
 
-export default Vue.extend({
+export default defineComponent({
   props: {
     label: String,
     checked: Boolean,
+    modelValue: {
+      type: Boolean,
+      default: undefined,
+    },
   },
-  model: {
-    prop: "checked",
-    event: "change",
+  emits: ["update:modelValue", "change"],
+  methods: {
+    onChange(event: Event) {
+      const target = event.target as HTMLInputElement;
+      this.$emit("update:modelValue", target.checked);
+      this.$emit("change", target.checked);
+    },
   },
 });
 </script>

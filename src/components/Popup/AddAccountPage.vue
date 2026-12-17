@@ -44,11 +44,14 @@
   </div>
 </template>
 <script lang="ts">
-import Vue from "vue";
-import { mapState } from "vuex";
+import { defineComponent } from "vue";
+import { mapState } from "pinia";
 import { OTPType, OTPEntry, OTPAlgorithm } from "../../models/otp";
+import { useAccountsStore } from "../../store/Accounts";
+import { useNotificationStore } from "../../store/Notification";
+import { useStyleStore } from "../../store/Style";
 
-export default Vue.extend({
+export default defineComponent({
   data: function (): {
     newAccount: {
       issuer: string;
@@ -72,13 +75,19 @@ export default Vue.extend({
       },
     };
   },
-  computed: mapState("accounts", ["OTPType", "OTPAlgorithm"]),
+  computed: {
+    ...mapState(useAccountsStore, ["OTPType", "OTPAlgorithm"]),
+  },
   methods: {
     async addNewAccount() {
+      const accountsStore = useAccountsStore();
+      const notificationStore = useNotificationStore();
+      const styleStore = useStyleStore();
+
       this.newAccount.secret = this.newAccount.secret.replace(/ /g, "");
 
       if (this.newAccount.secret.length < 16) {
-        this.$store.commit("notification/alert", this.i18n.errorsecret);
+        notificationStore.alert(this.i18n.errorsecret);
         return;
       }
 
@@ -86,7 +95,7 @@ export default Vue.extend({
         !/^[a-z2-7]+=*$/i.test(this.newAccount.secret) &&
         !/^[0-9a-f]+$/i.test(this.newAccount.secret)
       ) {
-        this.$store.commit("notification/alert", this.i18n.errorsecret);
+        notificationStore.alert(this.i18n.errorsecret);
         return;
       }
       let type: OTPType;
@@ -115,10 +124,8 @@ export default Vue.extend({
         this.newAccount.period = undefined;
       }
 
-      const defaultEncyptionKey = this.$store.state.accounts.defaultEncryption;
-      const encryption = this.$store.state.accounts.encryption[
-        defaultEncyptionKey
-      ];
+      const defaultEncryptionKey = accountsStore.defaultEncryption;
+      const encryption = accountsStore.encryption.get(defaultEncryptionKey);
 
       const entry = new OTPEntry(
         {
@@ -137,9 +144,9 @@ export default Vue.extend({
       );
 
       await entry.create();
-      await this.$store.dispatch("accounts/addCode", entry);
-      this.$store.commit("style/hideInfo");
-      this.$store.commit("style/toggleEdit");
+      await accountsStore.addCode(entry);
+      styleStore.hideInfo();
+      styleStore.toggleEdit();
 
       const codes = document.getElementById("codes");
       if (codes) {

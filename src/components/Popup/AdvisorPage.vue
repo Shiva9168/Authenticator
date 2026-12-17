@@ -18,19 +18,20 @@
   </div>
 </template>
 <script lang="ts">
-import Vue from "vue";
+import { defineComponent } from "vue";
 import AdvisorInsight from "./AdvisorInsight.vue";
+import { useAdvisorStore } from "../../store/Advisor";
 
-export default Vue.extend({
+export default defineComponent({
   mounted: function () {
-    this.$store.commit("advisor/updateInsight");
+    useAdvisorStore().updateInsight();
   },
   computed: {
     insights: function () {
-      return this.$store.state.advisor.insights;
+      return useAdvisorStore().insights;
     },
     ignoreList: function () {
-      return this.$store.state.advisor.ignoreList;
+      return useAdvisorStore().ignoreList;
     },
   },
   components: {
@@ -38,7 +39,7 @@ export default Vue.extend({
   },
   methods: {
     clearIgnoreList: function () {
-      this.$store.commit("advisor/clearIgnoreList");
+      useAdvisorStore().clearIgnoreList();
     },
   },
 });

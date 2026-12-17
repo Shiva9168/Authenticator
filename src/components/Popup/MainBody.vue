@@ -24,8 +24,7 @@
     </div>
     <!-- Entries -->
     <div
-      v-dragula
-      drake="entryDrake"
+      ref="entriesContainer"
       v-on:keydown.down="focusNextEntry()"
       v-on:keydown.right="focusNextEntry()"
       v-on:keydown.up="focusLastEntry()"
@@ -52,45 +51,47 @@
   </div>
 </template>
 <script lang="ts">
-import Vue from "vue";
-import { mapState, mapGetters } from "vuex";
+import { defineComponent } from "vue";
+import { mapState } from "pinia";
+import Sortable from "sortablejs";
 import { OTPEntry } from "../../models/otp";
 import { EntryStorage } from "../../models/storage";
+import { useAccountsStore } from "../../store/Accounts";
+import { useStyleStore } from "../../store/Style";
 
 import EntryComponent from "./EntryComponent.vue";
 
-// import IconPlus from "../../../svg/plus.svg";
 import IconKey from "../../../svg/key-solid.svg";
 
-const computed: {
-  filter: () => boolean;
-  showSearch: () => boolean;
-  shouldFilter: () => boolean;
-  entries: () => OTPEntry[];
-} = {
-  ...mapState("accounts", ["filter", "showSearch", "initComplete"]),
-  ...mapGetters("accounts", ["shouldFilter", "entries"]),
-};
-
-export default Vue.extend({
+export default defineComponent({
   data: function () {
     return {
       searchText: "",
+      sortable: null as Sortable | null,
     };
   },
-  computed,
+  computed: {
+    ...mapState(useAccountsStore, [
+      "filter",
+      "showSearch",
+      "initComplete",
+      "shouldFilter",
+    ]),
+    entries(): OTPEntry[] {
+      return useAccountsStore().sortedEntries as OTPEntry[];
+    },
+  },
   methods: {
     openLink(url: string) {
       window.open(url, "_blank");
       return;
     },
     isMatchedEntry(entry: OTPEntry) {
-      for (const hash of this.$store.getters["accounts/matchedEntries"]) {
-        if (entry.hash === hash) {
-          return true;
-        }
+      const matched = useAccountsStore().matchedEntries;
+      if (!matched) {
+        return false;
       }
-      return false;
+      return matched.includes(entry.hash);
     },
     isSearchedEntry(entry: OTPEntry) {
       if (this.searchText === "") {
@@ -106,7 +107,7 @@ export default Vue.extend({
       }
     },
     clearFilter() {
-      this.$store.dispatch("accounts/clearFilter");
+      useAccountsStore().clearFilter();
     },
     isEntryVisible(entry: OTPEntry) {
       return (
@@ -166,35 +167,36 @@ export default Vue.extend({
         ?.focus();
     },
   },
-  created() {
-    // Don't drag if !isEditing
-    this.$dragula.$service.options("entryDrake", {
-      invalid: () => {
-        if (!this.$store.state.style.style.isEditing) {
-          return true;
-        } else {
-          return false;
-        }
-      },
-    });
-
-    // Update entry index if dragged
-    this.$dragula.$service.eventBus.$on(
-      "dropModel",
-      async ({
-        dragIndex,
-        dropIndex,
-      }: {
-        dragIndex: number;
-        dropIndex: number;
-      }) => {
-        this.$store.commit("accounts/moveCode", {
-          from: dragIndex,
-          to: dropIndex,
-        });
-        await EntryStorage.set(this.$store.state.accounts.entries);
-      }
-    );
+  mounted() {
+    const container = this.$refs.entriesContainer as HTMLElement | undefined;
+    if (container) {
+      this.sortable = Sortable.create(container, {
+        handle: ".movehandle",
+        animation: 150,
+        onStart: (evt) => {
+          if (!useStyleStore().style.isEditing) {
+            evt.preventDefault();
+          }
+        },
+        onEnd: async (evt) => {
+          if (
+            evt.oldIndex !== undefined &&
+            evt.newIndex !== undefined &&
+            evt.oldIndex !== evt.newIndex
+          ) {
+            const accountsStore = useAccountsStore();
+            accountsStore.moveCode({
+              from: evt.oldIndex,
+              to: evt.newIndex,
+            });
+            await EntryStorage.set(accountsStore.entries as OTPEntry[]);
+          }
+        },
+      });
+    }
+  },
+  beforeUnmount() {
+    this.sortable?.destroy();
   },
   components: {
     EntryComponent,
