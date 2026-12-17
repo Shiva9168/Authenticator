@@ -3,14 +3,15 @@
   "version": "0.1.0",
   "description": "Authenticator generates 2-Step Verification codes in your browser.",
   "scripts": {
-    "compile": "bash scripts/build.sh firefox",
+    "compile": "node scripts/build.mjs firefox",
     "dev:chrome": "npm run pretest && webpack --config ./webpack.watch.js",
-    "chrome": "bash scripts/build.sh chrome",
-    "firefox": "bash scripts/build.sh firefox",
-    "edge": "bash scripts/build.sh edge",
-    "prod": "bash scripts/build.sh prod",
-    "pretest": "bash scripts/build.sh test",
-    "test": "node scripts/test-runner.js"
+    "chrome": "node scripts/build.mjs chrome",
+    "firefox": "node scripts/build.mjs firefox",
+    "edge": "node scripts/build.mjs edge",
+    "prod": "node scripts/build.mjs prod",
+    "pretest": "node scripts/build.mjs test",
+    "test": "node scripts/test-runner.js",
+    "test:unit": "tsc -p tsconfig.unit.json && mocha build-unit/test/unit/**/*.test.js"
   },
   "repository": {
     "type": "git",

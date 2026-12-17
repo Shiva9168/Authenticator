@@ -1,0 +1,25 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "outDir": "build-unit",
+    "esModuleInterop": true,
+    "declaration": false,
+    "sourceMap": false
+  },
+  "include": [
+    "src/definitions/**/*.d.ts",
+    "src/models/crypto-v4.ts",
+    "src/models/encryption.ts",
+    "src/models/key-utilities.ts",
+    "src/models/migration.ts",
+    "src/models/otp.ts",
+    "src/models/settings.ts",
+    "src/models/storage.ts",
+    "src/models/backup.ts",
+    "src/models/credentials.ts",
+    "src/syncTime.ts",
+    "src/test/unit/**/*.test.ts"
+  ]
+}

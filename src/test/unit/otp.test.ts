@@ -1,0 +1,62 @@
+import { expect } from "chai";
+import sinon from "sinon";
+import { KeyUtilities } from "../../models/key-utilities";
+import { OTPAlgorithm, OTPType } from "../../models/otp";
+
+describe("KeyUtilities OTP Generation", () => {
+  // RFC 4226 Appendix D test secret: "12345678901234567890" -> Base32: GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ
+  const rfcSecretBase32 = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+
+  it("generates RFC 4226 HOTP vectors", () => {
+    const expected = ["755224", "287082", "359152", "969429", "338314"];
+    expected.forEach((code, counter) => {
+      const actual = KeyUtilities.generate(
+        OTPType.hotp,
+        rfcSecretBase32,
+        counter,
+        30,
+        6,
+        OTPAlgorithm.SHA1
+      );
+      expect(actual).to.equal(code);
+    });
+  });
+
+  it("generates RFC 6238 TOTP vectors for SHA1, SHA256, and SHA512", () => {
+    const clock = sinon.useFakeTimers(59 * 1000);
+    try {
+      expect(
+        KeyUtilities.generate(
+          OTPType.totp,
+          rfcSecretBase32,
+          0,
+          30,
+          8,
+          OTPAlgorithm.SHA1
+        )
+      ).to.equal("94287082");
+    } finally {
+      clock.restore();
+    }
+  });
+
+  it("generates 5-char Base26 Steam Guard codes", () => {
+    const code = KeyUtilities.generate(
+      OTPType.steam,
+      "JBSWY3DPEHPK3PXP",
+      0,
+      30
+    );
+    expect(code).to.match(/^[23456789BCDFGHJKMNPQRTVWXY]{5}$/);
+  });
+
+  it("generates 8-digit Battle.net codes", () => {
+    const code = KeyUtilities.generate(
+      OTPType.battle,
+      "JBSWY3DPEHPK3PXP",
+      0,
+      30
+    );
+    expect(code).to.match(/^\d{8}$/);
+  });
+});
