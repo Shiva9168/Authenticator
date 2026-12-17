@@ -5,6 +5,52 @@ import jsQR from "jsqr";
 // @ts-expect-error - injected by vue-svg-loader
 import scanGIF from "../images/scan.gif";
 
+let captureBoxPositionLeft = 0;
+let captureBoxPositionTop = 0;
+
+function showToast(text: string) {
+  const existing = document.getElementById("__ga_toast__");
+  if (existing) {
+    existing.remove();
+  }
+
+  const host = document.createElement("div");
+  host.id = "__ga_toast__";
+  const shadow = host.attachShadow({ mode: "closed" });
+
+  const style = document.createElement("style");
+  style.textContent = `
+    .toast {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 2147483647;
+      max-width: 320px;
+      padding: 12px 16px;
+      border-radius: 6px;
+      background: #202124;
+      color: #ffffff;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 14px;
+      line-height: 1.4;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
+  `;
+
+  const box = document.createElement("div");
+  box.className = "toast";
+  box.setAttribute("role", "status");
+  box.textContent = text;
+
+  shadow.appendChild(style);
+  shadow.appendChild(box);
+  document.body.appendChild(host);
+
+  setTimeout(() => {
+    host.remove();
+  }, 4000);
+}
+
 if (!document.getElementById("__ga_grayLayout__")) {
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     switch (message.action) {
@@ -22,25 +68,29 @@ if (!document.getElementById("__ga_grayLayout__")) {
         );
         break;
       case "errorsecret":
-        alert(chrome.i18n.getMessage("errorsecret") + message.secret);
+      case "secretqr":
+        showToast(chrome.i18n.getMessage("errorsecret") + message.secret);
+        break;
+      case "errorqr":
+        showToast(chrome.i18n.getMessage("errorqr"));
         break;
       case "errorenc":
-        alert(chrome.i18n.getMessage("phrase_incorrect"));
+        showToast(chrome.i18n.getMessage("phrase_incorrect"));
         break;
       case "added":
-        alert(message.account + chrome.i18n.getMessage("added"));
+        showToast(message.account + chrome.i18n.getMessage("added"));
         break;
       case "text":
-        alert(message.text);
+        showToast(message.text);
         break;
       case "migrationfail":
-        alert(chrome.i18n.getMessage("migration_fail"));
+        showToast(chrome.i18n.getMessage("migration_fail"));
         break;
       case "migrationpartlyfail":
-        alert(chrome.i18n.getMessage("migration_partly_fail"));
+        showToast(chrome.i18n.getMessage("migration_partly_fail"));
         break;
       case "migrationsuccess":
-        alert(chrome.i18n.getMessage("updateSuccess"));
+        showToast(chrome.i18n.getMessage("updateSuccess"));
         break;
       case "pastecode":
         pasteCode(message.code);
@@ -67,8 +117,8 @@ if (!document.getElementById("__ga_grayLayout__")) {
   });
 }
 
-sessionStorage.setItem("captureBoxPositionLeft", "0");
-sessionStorage.setItem("captureBoxPositionTop", "0");
+captureBoxPositionLeft = 0;
+captureBoxPositionTop = 0;
 
 function showGrayLayout() {
   let grayLayout = document.getElementById("__ga_grayLayout__");
@@ -112,8 +162,8 @@ function grayLayoutDown(event: MouseEvent) {
     return;
   }
 
-  sessionStorage.setItem("captureBoxPositionLeft", event.clientX.toString());
-  sessionStorage.setItem("captureBoxPositionTop", event.clientY.toString());
+  captureBoxPositionLeft = event.clientX;
+  captureBoxPositionTop = event.clientY;
   captureBox.style.left = event.clientX + "px";
   captureBox.style.top = event.clientY + "px";
   captureBox.style.width = "1px";
@@ -137,22 +187,10 @@ function grayLayoutMove(event: MouseEvent) {
     return;
   }
 
-  const captureBoxLeft = Math.min(
-    Number(sessionStorage.getItem("captureBoxPositionLeft")),
-    event.clientX
-  );
-  const captureBoxTop = Math.min(
-    Number(sessionStorage.getItem("captureBoxPositionTop")),
-    event.clientY
-  );
-  const captureBoxWidth =
-    Math.abs(
-      Number(sessionStorage.getItem("captureBoxPositionLeft")) - event.clientX
-    ) - 1;
-  const captureBoxHeight =
-    Math.abs(
-      Number(sessionStorage.getItem("captureBoxPositionTop")) - event.clientY
-    ) - 1;
+  const captureBoxLeft = Math.min(captureBoxPositionLeft, event.clientX);
+  const captureBoxTop = Math.min(captureBoxPositionTop, event.clientY);
+  const captureBoxWidth = Math.abs(captureBoxPositionLeft - event.clientX) - 1;
+  const captureBoxHeight = Math.abs(captureBoxPositionTop - event.clientY) - 1;
   captureBox.style.left = captureBoxLeft + "px";
   captureBox.style.top = captureBoxTop + "px";
   captureBox.style.width = captureBoxWidth + "px";
@@ -177,24 +215,10 @@ function grayLayoutUp(event: MouseEvent) {
     return;
   }
 
-  const captureBoxLeft =
-    Math.min(
-      Number(sessionStorage.getItem("captureBoxPositionLeft")),
-      event.clientX
-    ) + 1;
-  const captureBoxTop =
-    Math.min(
-      Number(sessionStorage.getItem("captureBoxPositionTop")),
-      event.clientY
-    ) + 1;
-  const captureBoxWidth =
-    Math.abs(
-      Number(sessionStorage.getItem("captureBoxPositionLeft")) - event.clientX
-    ) - 1;
-  const captureBoxHeight =
-    Math.abs(
-      Number(sessionStorage.getItem("captureBoxPositionTop")) - event.clientY
-    ) - 1;
+  const captureBoxLeft = Math.min(captureBoxPositionLeft, event.clientX) + 1;
+  const captureBoxTop = Math.min(captureBoxPositionTop, event.clientY) + 1;
+  const captureBoxWidth = Math.abs(captureBoxPositionLeft - event.clientX) - 1;
+  const captureBoxHeight = Math.abs(captureBoxPositionTop - event.clientY) - 1;
 
   // make sure captureBox and grayLayout is hidden
   setTimeout(() => {
@@ -265,7 +289,7 @@ async function qrDecode(
           if (jsQrCode) {
             qrRes = jsQrCode.data;
           } else {
-            alert(chrome.i18n.getMessage("errorqr"));
+            showToast(chrome.i18n.getMessage("errorqr"));
           }
         } else {
           qrRes = text.result;
@@ -362,17 +386,17 @@ function fireInputEvents(inputBox: HTMLInputElement) {
   return;
 }
 
-window.onkeydown = (event: KeyboardEvent) => {
+window.addEventListener("keydown", (event: KeyboardEvent) => {
   if (event.key === "Escape") {
-    event.preventDefault();
     const grayLayout = document.getElementById("__ga_grayLayout__");
     const captureBox = document.getElementById("__ga_captureBox__");
 
-    if (grayLayout) {
+    if (grayLayout && grayLayout.style.display !== "none") {
+      event.preventDefault();
       grayLayout.style.display = "none";
-    }
-    if (captureBox) {
-      captureBox.style.display = "none";
+      if (captureBox) {
+        captureBox.style.display = "none";
+      }
     }
   }
-};
+});

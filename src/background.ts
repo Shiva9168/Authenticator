@@ -371,6 +371,19 @@ function getBackupToken(service: string) {
                 // token & refresh token
                 let success = false;
 
+                const oneDriveParams = new URLSearchParams({
+                  client_id: getCredentials().onedrive.client_id,
+                  client_secret: getCredentials().onedrive.client_secret,
+                  code: value,
+                  redirect_uri: decodeURIComponent(redirUrl),
+                  grant_type: "authorization_code",
+                  scope: `https://graph.microsoft.com/Files.ReadWrite${
+                    UserSettings.items.oneDriveBusiness !== true
+                      ? ".AppFolder"
+                      : ""
+                  } https://graph.microsoft.com/User.Read offline_access`,
+                });
+
                 const response = await fetch(
                   "https://login.microsoftonline.com/common/oauth2/v2.0/token",
                   {
@@ -379,6 +392,7 @@ function getBackupToken(service: string) {
                       Accept: "application/json",
                       "Content-Type": "application/x-www-form-urlencoded",
                     },
+                    body: oneDriveParams.toString(),
                   }
                 );
 
@@ -547,6 +561,8 @@ async function setAutolock() {
   }
 }
 
+let contextMenuListenerRegistered = false;
+
 async function updateContextMenu() {
   chrome.permissions.contains(
     {
@@ -561,31 +577,34 @@ async function updateContextMenu() {
             title: chrome.i18n.getMessage("extName"),
             contexts: ["all"],
           });
-          chrome.contextMenus.onClicked.addListener((info, tab) => {
-            let popupUrl = "view/popup.html?popup=true";
-            if (tab && tab.url && tab.title) {
-              popupUrl +=
-                "&url=" +
-                encodeURIComponent(tab.url) +
-                "&title=" +
-                encodeURIComponent(tab.title);
-            }
-            let windowType;
-            if (isFirefox) {
-              windowType = "detached_panel";
-            } else {
-              windowType = "panel";
-            }
-            chrome.windows.create({
-              url: chrome.runtime.getURL(popupUrl),
-              type: windowType as chrome.windows.createTypeEnum,
-              height: 400,
-              width: 320,
-            });
+          if (!contextMenuListenerRegistered) {
+            contextMenuListenerRegistered = true;
+            chrome.contextMenus.onClicked.addListener((info, tab) => {
+              let popupUrl = "view/popup.html?popup=true";
+              if (tab && tab.url && tab.title) {
+                popupUrl +=
+                  "&url=" +
+                  encodeURIComponent(tab.url) +
+                  "&title=" +
+                  encodeURIComponent(tab.title);
+              }
+              let windowType;
+              if (isFirefox) {
+                windowType = "detached_panel";
+              } else {
+                windowType = "panel";
+              }
+              chrome.windows.create({
+                url: chrome.runtime.getURL(popupUrl),
+                type: windowType as chrome.windows.createTypeEnum,
+                height: 400,
+                width: 320,
+              });
 
-            // https://stackoverflow.com/a/56483156
-            return true;
-          });
+              // https://stackoverflow.com/a/56483156
+              return true;
+            });
+          }
         } else {
           chrome.contextMenus.removeAll();
         }

@@ -1,55 +1,64 @@
 import { BrowserStorage, isOldKey } from "./storage";
 
+const ARGON_TIMEOUT_MS = 30000;
+
+function sendArgonRequest<T>(payload: Record<string, unknown>): Promise<T> {
+  const iframe = document.getElementById(
+    "argon-sandbox"
+  ) as HTMLIFrameElement | null;
+
+  if (!iframe || !iframe.contentWindow) {
+    throw new Error("argon-sandbox missing!");
+  }
+
+  const targetWindow = iframe.contentWindow;
+  const requestId = crypto.randomUUID();
+
+  return new Promise<T>((resolve, reject) => {
+    const timeoutId = window.setTimeout(() => {
+      window.removeEventListener("message", onMessage);
+      reject(new Error("Argon2 sandbox request timed out"));
+    }, ARGON_TIMEOUT_MS);
+
+    function onMessage(event: MessageEvent) {
+      if (
+        event.source !== targetWindow ||
+        !event.data ||
+        event.data.requestId !== requestId
+      ) {
+        return;
+      }
+
+      window.clearTimeout(timeoutId);
+      window.removeEventListener("message", onMessage);
+      resolve(event.data.response as T);
+    }
+
+    window.addEventListener("message", onMessage);
+    targetWindow.postMessage({ ...payload, requestId }, "*");
+  });
+}
+
 export async function argonHash(
   value: string,
   salt: string
 ): Promise<string | undefined> {
-  const iframe = document.getElementById("argon-sandbox");
-  const message = {
+  return sendArgonRequest<string | undefined>({
     action: "hash",
     value,
     salt,
-  };
-
-  if (!iframe) {
-    throw new Error("argon-sandbox missing!");
-  }
-
-  const argonPromise: Promise<string | undefined> = new Promise((resolve) => {
-    window.addEventListener("message", (response) => {
-      resolve(response.data.response);
-    });
-    // @ts-expect-error bad typings
-    iframe.contentWindow.postMessage(message, "*");
   });
-
-  return argonPromise;
 }
 
 export async function argonVerify(
   value: string,
   hash: string
 ): Promise<boolean> {
-  const iframe = document.getElementById("argon-sandbox");
-  const message = {
+  return sendArgonRequest<boolean>({
     action: "verify",
     value,
     hash,
-  };
-
-  if (!iframe) {
-    throw new Error("argon-sandbox missing!");
-  }
-
-  const argonPromise: Promise<boolean> = new Promise((resolve) => {
-    window.addEventListener("message", (response) => {
-      resolve(response.data.response);
-    });
-    // @ts-expect-error bad typings
-    iframe.contentWindow.postMessage(message, "*");
   });
-
-  return argonPromise;
 }
 
 // Verify a password using keys in BrowserStorage

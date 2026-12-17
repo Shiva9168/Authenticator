@@ -2,23 +2,35 @@ import argon2 from "argon2-browser";
 
 window.addEventListener("message", (event) => {
   const message = event.data;
-  const source = event.source as Window;
+  const source = event.source as Window | null;
 
-  if (!source) {
+  if (!source || !message || typeof message !== "object") {
     return;
   }
 
+  const requestId = message.requestId;
+
   switch (message.action) {
     case "hash":
-      Argon.hash(message.value, message.salt).then((hash) => {
-        source.postMessage({ response: hash }, event.origin);
-      });
+      Argon.hash(message.value, message.salt)
+        .then((hash) => {
+          source.postMessage({ requestId, response: hash }, event.origin);
+        })
+        .catch((error) => {
+          console.error("Argon hash failed", error);
+          source.postMessage({ requestId, response: undefined }, event.origin);
+        });
       break;
 
     case "verify":
-      Argon.compareHash(message.hash, message.value).then((result) => {
-        source.postMessage({ response: result }, event.origin);
-      });
+      Argon.compareHash(message.hash, message.value)
+        .then((result) => {
+          source.postMessage({ requestId, response: result }, event.origin);
+        })
+        .catch((error) => {
+          console.error("Argon verify failed", error);
+          source.postMessage({ requestId, response: false }, event.origin);
+        });
       break;
 
     default:

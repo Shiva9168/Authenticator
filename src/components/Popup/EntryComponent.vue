@@ -32,7 +32,7 @@
       </svg>
     </div>
     <div
-      v-bind:class="{ counter: true, disabled: style.hotpDiabled }"
+      v-bind:class="{ counter: true, disabled: style.hotpDisabled }"
       v-if="entry.type === OTPType.hotp || entry.type === OTPType.hhex"
       v-on:click="nextCode(entry)"
     >
@@ -58,8 +58,9 @@
         hotp: entry.type === OTPType.hotp || entry.type === OTPType.hhex,
         timeout: entry.period - (second % entry.period) < 5,
       }"
-      v-html="style.isEditing ? showBulls(entry) : showCode(entry.code)"
-    ></div>
+    >
+      {{ style.isEditing ? showBulls(entry) : showCode(entry.code) }}
+    </div>
     <div class="issuer account">{{ entry.account }}</div>
     <div class="issuerEdit">
       <input
@@ -143,6 +144,8 @@ export default Vue.extend({
         return this.i18n.encrypted;
       } else if (code === CodeState.Invalid) {
         return this.i18n.invalid;
+      } else if (code.startsWith("&bull;")) {
+        return code.replace(/&bull;/g, "\u2022");
       } else {
         return code;
       }
@@ -155,10 +158,10 @@ export default Vue.extend({
       }
 
       if (entry.code.startsWith("&bull;")) {
-        return entry.code;
+        return entry.code.replace(/&bull;/g, "\u2022");
       }
 
-      return new Array(entry.digits).fill("&bull;").join("");
+      return new Array(entry.digits).fill("\u2022").join("");
     },
     async removeEntry(entry: OTPEntry) {
       if (
@@ -231,12 +234,25 @@ export default Vue.extend({
               }
             }
 
-            const lastActiveElement = document.activeElement as HTMLElement;
-            codeClipboard.value = entry.code;
-            codeClipboard.focus();
-            codeClipboard.select();
-            document.execCommand("Copy");
-            lastActiveElement.focus();
+            let copied = false;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              try {
+                await navigator.clipboard.writeText(entry.code);
+                copied = true;
+              } catch {
+                // Fallback to execCommand below
+              }
+            }
+
+            if (!copied) {
+              const lastActiveElement = document.activeElement as HTMLElement;
+              codeClipboard.value = entry.code;
+              codeClipboard.focus();
+              codeClipboard.select();
+              document.execCommand("Copy");
+              lastActiveElement.focus();
+            }
+
             this.$store.dispatch(
               "notification/ephermalMessage",
               this.i18n.copied
