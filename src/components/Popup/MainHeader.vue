@@ -5,8 +5,12 @@
       <div
         class="icon"
         id="i-menu"
+        role="button"
+        tabindex="0"
         v-bind:title="i18n.settings"
+        v-bind:aria-label="i18n.settings"
         v-on:click="showMenu()"
+        v-on:keydown.enter="showMenu()"
         v-show="!style.isEditing"
       >
         <IconCog />
@@ -14,8 +18,12 @@
       <div
         class="icon"
         id="i-plus"
+        role="button"
+        tabindex="0"
         v-bind:title="i18n.add_code"
+        v-bind:aria-label="i18n.add_code"
         v-on:click="showInfo('AddMethodPage')"
+        v-on:keydown.enter="showInfo('AddMethodPage')"
         v-show="style.isEditing"
       >
         <IconPlus />
@@ -23,8 +31,12 @@
       <div
         class="icon"
         id="i-lock"
+        role="button"
+        tabindex="0"
         v-bind:title="i18n.lock"
+        v-bind:aria-label="i18n.lock"
         v-on:click="lock()"
+        v-on:keydown.enter="lock()"
         v-show="!style.isEditing && !!defaultEncryption"
       >
         <IconLock />
@@ -32,9 +44,15 @@
       <div
         class="icon"
         id="i-sync"
+        role="button"
+        tabindex="0"
+        v-bind:title="i18n.backup"
+        v-bind:aria-label="i18n.backup"
         v-bind:style="{
           left: !!defaultEncryption ? '70px' : '45px',
         }"
+        v-on:click="showInfo('BackupPage')"
+        v-on:keydown.enter="showInfo('BackupPage')"
         v-show="
           (dropboxToken || driveToken || oneDriveToken) && !style.isEditing
         "
@@ -44,27 +62,39 @@
       <div
         class="icon"
         id="i-qr"
+        role="button"
+        tabindex="0"
         v-bind:title="i18n.add_qr"
+        v-bind:aria-label="i18n.add_qr"
         v-show="!style.isEditing"
         v-on:click="beginCapture()"
+        v-on:keydown.enter="beginCapture()"
       >
         <IconScan />
       </div>
       <div
         class="icon"
         id="i-edit"
+        role="button"
+        tabindex="0"
         v-bind:title="i18n.edit"
+        v-bind:aria-label="i18n.edit"
         v-if="!style.isEditing"
         v-on:click="editEntry()"
+        v-on:keydown.enter="editEntry()"
       >
         <IconPencil />
       </div>
       <div
         class="icon"
         id="i-edit"
+        role="button"
+        tabindex="0"
         v-bind:title="i18n.edit"
+        v-bind:aria-label="i18n.edit"
         v-else
         v-on:click="editEntry()"
+        v-on:keydown.enter="editEntry()"
       >
         <IconCheck />
       </div>

@@ -17,13 +17,15 @@ body {
   height: 480px;
   transform-origin: left top;
   overflow: hidden;
-  font-family: arial, "Microsoft YaHei";
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial,
+    "Microsoft YaHei", sans-serif;
   font-size: 16px;
   cursor: default;
   user-select: none;
 
-  :focus {
-    outline: auto;
+  :focus-visible {
+    outline: 2px solid #08c;
+    outline-offset: -2px;
   }
 }
 
@@ -90,15 +92,9 @@ svg {
   position: absolute;
   left: 70px;
   bottom: 0;
-  cursor: default;
+  cursor: pointer;
   @include themify($themes) {
-    fill: themed("grey-2");
-  }
-
-  &:hover {
-    svg {
-      fill: inherit;
-    }
+    fill: themed("grey-1");
   }
 }
 
@@ -159,13 +155,36 @@ svg {
   }
 
   input {
-    font-family: arial, "Microsoft YaHei";
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial,
+      "Microsoft YaHei", sans-serif;
     background: none;
     border: none;
     width: 100%;
     height: 100%;
+    padding-right: 22px;
     @include themify($themes) {
       color: themed("black-search");
+    }
+  }
+
+  #searchClear {
+    position: absolute;
+    top: 0;
+    right: 8px;
+    height: 24px;
+    line-height: 22px;
+    font-size: 16px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    @include themify($themes) {
+      color: themed("grey-1");
+    }
+
+    &:hover {
+      @include themify($themes) {
+        color: themed("black-1");
+      }
     }
   }
 

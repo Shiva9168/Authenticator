@@ -3,16 +3,16 @@
     v-cloak
     v-bind:class="{
       'theme-normal':
-        theme !== 'accessibility' &&
-        theme !== 'dark' &&
-        theme !== 'simple' &&
-        theme !== 'compact' &&
-        theme !== 'flat',
-      'theme-accessibility': theme === 'accessibility',
-      'theme-dark': theme === 'dark',
-      'theme-simple': theme === 'simple',
-      'theme-compact': theme === 'compact',
-      'theme-flat': theme === 'flat',
+        resolvedTheme !== 'accessibility' &&
+        resolvedTheme !== 'dark' &&
+        resolvedTheme !== 'simple' &&
+        resolvedTheme !== 'compact' &&
+        resolvedTheme !== 'flat',
+      'theme-accessibility': resolvedTheme === 'accessibility',
+      'theme-dark': resolvedTheme === 'dark',
+      'theme-simple': resolvedTheme === 'simple',
+      'theme-compact': resolvedTheme === 'compact',
+      'theme-flat': resolvedTheme === 'flat',
       hideoutline,
     }"
     v-on:mousedown="hideoutline = true"
@@ -45,6 +45,8 @@
     <!-- EPHERMAL MESSAGE -->
     <div
       id="notification"
+      role="status"
+      aria-live="polite"
       v-bind:class="{
         fadein: style.notificationFadein,
         fadeout: style.notificationFadeout,
@@ -84,6 +86,11 @@ export default defineComponent({
   data: function () {
     return {
       hideoutline: true,
+      systemPrefersDark:
+        typeof window !== "undefined" &&
+        window.matchMedia &&
+        window.matchMedia("(prefers-color-scheme: dark)").matches,
+      mediaQuery: null as MediaQueryList | null,
     };
   },
   computed: {
@@ -91,8 +98,28 @@ export default defineComponent({
     ...mapState(useMenuStore, ["theme"]),
     ...mapState(useQrStore, ["qr"]),
     ...mapState(useNotificationStore, ["notification"]),
+    resolvedTheme(): string {
+      if (this.theme === "auto") {
+        return this.systemPrefersDark ? "dark" : "normal";
+      }
+      return this.theme;
+    },
+  },
+  mounted() {
+    if (typeof window !== "undefined" && window.matchMedia) {
+      this.mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+      this.mediaQuery.addEventListener("change", this.onColorSchemeChange);
+    }
+  },
+  beforeUnmount() {
+    if (this.mediaQuery) {
+      this.mediaQuery.removeEventListener("change", this.onColorSchemeChange);
+    }
   },
   methods: {
+    onColorSchemeChange(event: MediaQueryListEvent) {
+      this.systemPrefersDark = event.matches;
+    },
     hideQr() {
       useStyleStore().hideQr();
     },

@@ -24,6 +24,7 @@ export const useMenuStore = defineStore("menu", {
     enableContextMenu: false,
     theme: isSafari ? "flat" : "normal",
     autolock: 30,
+    clipboardClearSeconds: 0,
     backupDisabled: false,
     exportDisabled: false,
     enforcePassword: false,
@@ -44,6 +45,8 @@ export const useMenuStore = defineStore("menu", {
       this.enableContextMenu = UserSettings.items.enableContextMenu === true;
       this.theme = UserSettings.items.theme || (isSafari ? "flat" : "normal");
       this.autolock = Number(UserSettings.items.autolock) || 30;
+      this.clipboardClearSeconds =
+        Number(UserSettings.items.clipboardClearSeconds) || 0;
       this.backupDisabled = await ManagedStorage.get("disableBackup", false);
       this.exportDisabled = await ManagedStorage.get("disableExport", false);
       this.enforcePassword = await ManagedStorage.get("enforcePassword", false);
@@ -88,6 +91,11 @@ export const useMenuStore = defineStore("menu", {
     setAutolock(autolock: number) {
       this.autolock = autolock;
       UserSettings.items.autolock = autolock;
+      UserSettings.commitItems();
+    },
+    setClipboardClearSeconds(seconds: number) {
+      this.clipboardClearSeconds = seconds;
+      UserSettings.items.clipboardClearSeconds = seconds;
       UserSettings.commitItems();
     },
   },

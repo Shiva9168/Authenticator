@@ -2,8 +2,12 @@
   <div id="info">
     <div
       id="infoClose"
+      role="button"
+      tabindex="0"
+      aria-label="Close"
       v-if="!(info === 'EnterPasswordPage' || info === 'LoadingPage')"
       v-on:click="hideInfo()"
+      v-on:keydown.enter="hideInfo()"
     >
       <IconXCircle />
     </div>

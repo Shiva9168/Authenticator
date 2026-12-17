@@ -11,7 +11,11 @@
     v-on:click="copyCode(entry)"
     v-on:keydown.enter="copyCode(entry)"
   >
-    <div class="deleteAction" v-on:click="removeEntry(entry)">
+    <div
+      class="deleteAction"
+      aria-label="Delete"
+      v-on:click="removeEntry(entry)"
+    >
       <IconMinusCircle />
     </div>
     <div
@@ -33,6 +37,7 @@
     </div>
     <div
       v-bind:class="{ counter: true, disabled: style.hotpDisabled }"
+      aria-label="Next code"
       v-if="entry.type === OTPType.hotp || entry.type === OTPType.hhex"
       v-on:click="nextCode(entry)"
     >
@@ -72,12 +77,13 @@
     </div>
     <div
       class="showqr"
+      aria-label="Show QR code"
       v-if="shouldShowQrIcon(entry)"
       v-on:click.stop="showQr(entry)"
     >
       <IconQr />
     </div>
-    <div class="pin" v-on:click.stop="pin(entry)">
+    <div class="pin" aria-label="Pin" v-on:click.stop="pin(entry)">
       <IconPin />
     </div>
     <div class="movehandle">

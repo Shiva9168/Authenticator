@@ -5,6 +5,7 @@
       v-model="theme"
       style="margin-left: 10px"
     >
+      <option value="auto">System</option>
       <option value="normal">{{ i18n.theme_light }}</option>
       <option value="dark">{{ i18n.theme_dark }}</option>
       <option value="simple">{{ i18n.theme_simple }}</option>
@@ -57,6 +58,16 @@
         i18n.minutes
       }}</span>
     </div>
+    <a-select-input
+      label="Clipboard Auto-Clear"
+      v-model="clipboardClearSeconds"
+      style="margin-left: 10px"
+    >
+      <option value="0">Off</option>
+      <option value="15">15s</option>
+      <option value="30">30s</option>
+      <option value="60">60s</option>
+    </a-select-input>
     <a-button @click="popOut()">{{ i18n.popout }}</a-button>
   </div>
 </template>
@@ -129,6 +140,14 @@ export default defineComponent({
       set(autolock: number) {
         useMenuStore().setAutolock(autolock);
         chrome.runtime.sendMessage({ action: "resetAutolock" });
+      },
+    },
+    clipboardClearSeconds: {
+      get(): number {
+        return useMenuStore().clipboardClearSeconds;
+      },
+      set(seconds: number | string) {
+        useMenuStore().setClipboardClearSeconds(Number(seconds) || 0);
       },
     },
     storageArea() {

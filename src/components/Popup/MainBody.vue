@@ -13,9 +13,20 @@
         id="searchInput"
         v-model="searchText"
         v-bind:placeholder="i18n.search"
+        v-bind:aria-label="i18n.search"
         type="text"
         tabindex="-1"
+        v-on:keydown.escape="clearSearch()"
       />
+      <button
+        v-if="searchText !== ''"
+        id="searchClear"
+        type="button"
+        aria-label="Clear search"
+        v-on:click="clearSearch()"
+      >
+        &times;
+      </button>
       <div id="searchHint" v-if="searchText === ''">
         <div></div>
         <div id="searchHintBorder">/</div>
@@ -108,6 +119,10 @@ export default defineComponent({
     },
     clearFilter() {
       useAccountsStore().clearFilter();
+    },
+    clearSearch() {
+      this.searchText = "";
+      document.getElementById("searchInput")?.focus();
     },
     isEntryVisible(entry: OTPEntry) {
       return (
