@@ -85,45 +85,82 @@ export function getOTPAuthPerLineFromOPTAuthMigration(migrationUri: string) {
     return [];
   }
 
-  const base64Data = decodeURIComponent(migrationUri.split("data=")[1]);
+  let base64Data: string | null = null;
+  try {
+    const parsedUrl = new URL(migrationUri);
+    base64Data = parsedUrl.searchParams.get("data");
+  } catch {
+    return [];
+  }
+
+  if (!base64Data) {
+    return [];
+  }
+
   const wordArrayData = CryptoJS.enc.Base64.parse(base64Data);
   const byteData = wordArrayToByteArray(wordArrayData);
   const lines: string[] = [];
   let offset = 0;
-  while (offset < byteData.length) {
+
+  while (offset + 2 < byteData.length) {
     if (byteData[offset] !== 10) {
       break;
     }
     const lineLength = byteData[offset + 1];
+    const lineEnd = offset + 2 + lineLength;
+    if (lineLength <= 0 || lineEnd > byteData.length) {
+      break;
+    }
+
     const secretStart = offset + 4;
     const secretLength = byteData[offset + 3];
+    if (secretStart + secretLength + 2 > lineEnd) {
+      break;
+    }
     const secretBytes = subBytesArray(byteData, secretStart, secretLength);
     const secret = byteArray2Base32(secretBytes);
+
     const accountStart = secretStart + secretLength + 2;
     const accountLength = byteData[secretStart + secretLength + 1];
+    if (accountStart + accountLength + 2 > lineEnd) {
+      break;
+    }
     const accountBytes = subBytesArray(byteData, accountStart, accountLength);
     const account = byteArray2String(accountBytes);
-    const isserStart = accountStart + accountLength + 2;
-    const isserLength = byteData[accountStart + accountLength + 1];
-    const issuerBytes = subBytesArray(byteData, isserStart, isserLength);
+
+    const issuerStart = accountStart + accountLength + 2;
+    const issuerLength = byteData[accountStart + accountLength + 1];
+    if (issuerStart + issuerLength + 6 > lineEnd) {
+      break;
+    }
+    const issuerBytes = subBytesArray(byteData, issuerStart, issuerLength);
     const issuer = byteArray2String(issuerBytes);
-    const algorithm = ["SHA1", "SHA1", "SHA256", "SHA512", "MD5"][
-      byteData[isserStart + isserLength + 1]
-    ];
-    const digits = [6, 6, 8][byteData[isserStart + isserLength + 3]];
-    const type = ["totp", "hotp", "totp"][
-      byteData[isserStart + isserLength + 5]
-    ];
-    let line = `otpauth://${type}/${account}?secret=${secret}&issuer=${issuer}&algorithm=${algorithm}&digits=${digits}`;
+
+    const algorithm =
+      ["SHA1", "SHA1", "SHA256", "SHA512", "MD5"][
+        byteData[issuerStart + issuerLength + 1]
+      ] || "SHA1";
+    const digits = [6, 6, 8][byteData[issuerStart + issuerLength + 3]] || 6;
+    const type =
+      ["totp", "hotp", "totp"][byteData[issuerStart + issuerLength + 5]] ||
+      "totp";
+
+    let line = `otpauth://${type}/${encodeURIComponent(
+      account
+    )}?secret=${secret}&issuer=${encodeURIComponent(
+      issuer
+    )}&algorithm=${algorithm}&digits=${digits}`;
+
     if (type === "hotp") {
       let counter = 1;
-      if (isserStart + isserLength + 7 <= lineLength) {
-        counter = byteData[isserStart + isserLength + 7];
+      if (issuerStart + issuerLength + 7 < lineEnd) {
+        counter = byteData[issuerStart + issuerLength + 7];
       }
       line += `&counter=${counter}`;
     }
+
     lines.push(line);
-    offset += lineLength + 2;
+    offset = lineEnd;
   }
   return lines;
 }

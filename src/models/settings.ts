@@ -26,6 +26,7 @@ interface UserSettingsData {
   advisorIgnoreList?: string[];
   autofill?: boolean;
   autolock?: number;
+  clipboardClearSeconds?: number;
   enableContextMenu?: boolean;
   encodedPhrase?: string;
   smartFilter?: boolean;
@@ -186,7 +187,12 @@ type BooleanOption =
   | "oneDriveRevoked"
   | "smartFilter";
 
-type NumberOption = "autolock" | "lastRemindingBackupTime" | "offset" | "zoom";
+type NumberOption =
+  | "autolock"
+  | "clipboardClearSeconds"
+  | "lastRemindingBackupTime"
+  | "offset"
+  | "zoom";
 
 type JSONOption = "advisorIgnoreList";
 
@@ -206,9 +212,13 @@ function isBooleanOption(key: string): key is BooleanOption {
 }
 
 function isNumberOption(key: string): key is NumberOption {
-  return ["autolock", "lastRemindingBackupTime", "offset", "zoom"].includes(
-    key
-  );
+  return [
+    "autolock",
+    "clipboardClearSeconds",
+    "lastRemindingBackupTime",
+    "offset",
+    "zoom",
+  ].includes(key);
 }
 
 function isJSONOption(key: string): key is JSONOption {

@@ -182,7 +182,7 @@ export class OTPEntry implements OTPEntryInterface {
     return;
   }
 
-  applyEncryption(encryption: EncryptionInterface) {
+  async applyEncryption(encryption: EncryptionInterface): Promise<void> {
     if (!encryption || !encryption.getEncryptionStatus()) {
       return;
     }
@@ -197,7 +197,7 @@ export class OTPEntry implements OTPEntryInterface {
     }
 
     // check if its a rawotpstorage
-    const decryptedData = encryption.decryptEncSecret(this);
+    const decryptedData = await encryption.decryptEncSecret(this);
     if (decryptedData === null) {
       return;
     }

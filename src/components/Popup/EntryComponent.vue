@@ -90,6 +90,7 @@ import Vue from "vue";
 import { mapState } from "vuex";
 import * as QRGen from "qrcode-generator";
 import { OTPEntry, OTPType, CodeState, OTPAlgorithm } from "../../models/otp";
+import { UserSettings } from "../../models/settings";
 import { EntryStorage } from "../../models/storage";
 import { getCurrentTab, okToInjectContentScript } from "../../utils";
 
@@ -257,6 +258,30 @@ export default Vue.extend({
               "notification/ephermalMessage",
               this.i18n.copied
             );
+
+            const clearDelay = Number(
+              UserSettings.items.clipboardClearSeconds || 0
+            );
+            if (
+              clearDelay > 0 &&
+              navigator.clipboard &&
+              navigator.clipboard.writeText
+            ) {
+              const copiedCode = entry.code;
+              setTimeout(async () => {
+                try {
+                  if (navigator.clipboard.readText) {
+                    const current = await navigator.clipboard.readText();
+                    if (current !== copiedCode) {
+                      return;
+                    }
+                  }
+                  await navigator.clipboard.writeText("");
+                } catch {
+                  // Ignore clipboard clear errors if window lost focus
+                }
+              }, clearDelay * 1000);
+            }
           }
         }
       );
