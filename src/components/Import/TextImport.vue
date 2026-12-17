@@ -26,7 +26,6 @@ otpauth://hotp/...
   </div>
 </template>
 <script lang="ts">
-import * as CryptoJS from "crypto-js";
 import { defineComponent } from "vue";
 import {
   decryptBackupData,
@@ -77,17 +76,9 @@ export default defineComponent({
           this.importEncrypted && this.importPassphrase
             ? this.importPassphrase
             : null;
-        let decryptedbackupData: {
-          [hash: string]: RawOTPStorage;
-        } = {};
-        if (key && passphrase) {
-          decryptedbackupData = await decryptBackupData(
-            exportData,
-            CryptoJS.AES.decrypt(key.enc, passphrase).toString()
-          );
-        } else {
-          decryptedbackupData = await decryptBackupData(exportData, passphrase);
-        }
+        const decryptedbackupData = key
+          ? {}
+          : await decryptBackupData(exportData, passphrase);
 
         if (Object.keys(decryptedbackupData).length) {
           await EntryStorage.import(

@@ -1,4 +1,11 @@
-import * as CryptoJS from "crypto-js";
+function base64ToByteArray(base64: string): number[] {
+  const binary = atob(base64);
+  const byteArray: number[] = [];
+  for (let i = 0; i < binary.length; i++) {
+    byteArray.push(binary.charCodeAt(i));
+  }
+  return byteArray;
+}
 
 function byteArray2Base32(bytes: number[]) {
   const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -56,18 +63,6 @@ function byteArray2Base32(bytes: number[]) {
   return result + (padlen < 8 ? Array(padlen + 1).join("=") : "");
 }
 
-function wordArrayToByteArray(wordArray: CryptoJS.lib.WordArray) {
-  const byteArray: number[] = [];
-  for (let i = 0; i < wordArray.words.length; ++i) {
-    const word = wordArray.words[i];
-    for (let j = 3; j >= 0; --j) {
-      byteArray.push((word >> (8 * j)) & 0xff);
-    }
-  }
-  byteArray.length = wordArray.sigBytes;
-  return byteArray;
-}
-
 function byteArray2String(bytes: number[]) {
   return String.fromCharCode.apply(null, bytes);
 }
@@ -97,8 +92,7 @@ export function getOTPAuthPerLineFromOPTAuthMigration(migrationUri: string) {
     return [];
   }
 
-  const wordArrayData = CryptoJS.enc.Base64.parse(base64Data);
-  const byteData = wordArrayToByteArray(wordArrayData);
+  const byteData = base64ToByteArray(base64Data);
   const lines: string[] = [];
   let offset = 0;
 

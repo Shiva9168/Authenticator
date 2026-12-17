@@ -20,7 +20,6 @@
   </div>
 </template>
 <script lang="ts">
-import * as CryptoJS from "crypto-js";
 import { defineComponent } from "vue";
 import {
   decryptBackupData,
@@ -100,14 +99,7 @@ export default defineComponent({
                   | string
                   | null = await this.getOldPassphrase();
 
-                if (key) {
-                  // v2 encryption
-                  decryptedFileData = await decryptBackupData(
-                    importData,
-                    CryptoJS.AES.decrypt(key.enc, oldPassphrase).toString()
-                  );
-                } else {
-                  // v3 and v1 encryption
+                if (!key) {
                   decryptedFileData = await decryptBackupData(
                     importData,
                     oldPassphrase

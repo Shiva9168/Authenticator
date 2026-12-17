@@ -5,7 +5,7 @@
       v-model="theme"
       style="margin-left: 10px"
     >
-      <option value="auto">System</option>
+      <option value="auto">{{ i18n.theme_system || "System" }}</option>
       <option value="normal">{{ i18n.theme_light }}</option>
       <option value="dark">{{ i18n.theme_dark }}</option>
       <option value="simple">{{ i18n.theme_simple }}</option>
@@ -59,11 +59,11 @@
       }}</span>
     </div>
     <a-select-input
-      label="Clipboard Auto-Clear"
+      :label="i18n.clipboard_auto_clear || 'Clipboard Auto-Clear'"
       v-model="clipboardClearSeconds"
       style="margin-left: 10px"
     >
-      <option value="0">Off</option>
+      <option value="0">{{ i18n.off || "Off" }}</option>
       <option value="15">15s</option>
       <option value="30">30s</option>
       <option value="60">60s</option>
@@ -161,10 +161,8 @@ export default defineComponent({
         this.newStorageLocation = value ? "sync" : "local";
       },
     },
-    isSupported: {
-      get(): boolean {
-        return !isFirefox && !isSafari;
-      },
+    isSupported(): boolean {
+      return !isFirefox && !isSafari;
     },
   },
   data() {

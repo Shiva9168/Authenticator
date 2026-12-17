@@ -36,8 +36,10 @@ const colors = {
 }
 
 async function runTests() {
+  const extPath = path.resolve(__dirname, "../test/chrome");
   const puppeteerArgs: string[] = [
-    `--load-extension=${path.resolve(__dirname, "../test/chrome")}`,
+    `--disable-extensions-except=${extPath}`,
+    `--load-extension=${extPath}`,
     // for CI
     "--no-sandbox",
     "--lang=en-US,en"
@@ -50,10 +52,16 @@ async function runTests() {
     headless: false,
     executablePath: process.env.PUPPETEER_EXEC_PATH,
   });
-  const mochaPage = await browser.newPage();
-  await mochaPage.goto(
-    "chrome-extension://bhghoamapcdpbohphigoooaddinpkbai/view/test.html"
+
+  const workerTarget = await browser.waitForTarget(
+    (target) =>
+      target.type() === "service_worker" &&
+      target.url().startsWith("chrome-extension://")
   );
+  const extOrigin = new URL(workerTarget.url()).origin;
+
+  const mochaPage = await browser.newPage();
+  await mochaPage.goto(`${extOrigin}/view/test.html`);
 
   // by setting this env var, console logging works for both components and testing
   if (process.env.ENABLE_CONSOLE) {

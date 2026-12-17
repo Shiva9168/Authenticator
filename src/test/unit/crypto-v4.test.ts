@@ -1,5 +1,4 @@
 import { expect } from "chai";
-import * as CryptoJS from "crypto-js";
 import {
   decryptV4,
   deriveAesGcmKey,
@@ -36,7 +35,7 @@ describe("crypto-v4 & Encryption", () => {
     expect(await decryptV4(JSON.stringify(parsed), key1)).to.equal(null);
   });
 
-  it("encrypts to v4 and decrypts both v4 and legacy v3 CryptoJS entries", async () => {
+  it("encrypts and decrypts v4 entries via Encryption", async () => {
     const enc = new Encryption("test-passphrase-hash", "key-123");
     const payload: RawOTPStorage = {
       dataType: "OTPStorage",
@@ -58,20 +57,5 @@ describe("crypto-v4 & Encryption", () => {
     } as unknown) as OTPEntryInterface;
     const decryptedV4 = await enc.decryptEncSecret(fakeEntryV4);
     expect(decryptedV4).to.deep.equal(payload);
-
-    // Legacy v3 CryptoJS AES-CBC payload
-    const v3Ciphertext = CryptoJS.AES.encrypt(
-      JSON.stringify(payload),
-      "test-passphrase-hash"
-    ).toString();
-    expect(isV4Envelope(v3Ciphertext)).toString();
-    expect(isV4Envelope(v3Ciphertext)).to.equal(false);
-
-    const fakeEntryV3 = ({
-      encData: v3Ciphertext,
-      hash: "abc-123",
-    } as unknown) as OTPEntryInterface;
-    const decryptedV3 = await enc.decryptEncSecret(fakeEntryV3);
-    expect(decryptedV3).to.deep.equal(payload);
   });
 });

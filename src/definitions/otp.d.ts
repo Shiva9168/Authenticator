@@ -25,7 +25,6 @@ interface OTPEntryInterface {
 
 interface EncryptionInterface {
   getEncryptedString(data: string): Promise<string>;
-  decryptSecretString(entry: string): string | null;
   decryptEncSecret(entry: OTPEntryInterface): Promise<RawOTPStorage | null>;
   getEncryptionStatus(): boolean;
   updateEncryptionPassword(password: string): void;

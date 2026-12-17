@@ -114,10 +114,8 @@ export default defineComponent({
     version: function () {
       return useMenuStore().version;
     },
-    isSupported: {
-      get(): boolean {
-        return !isSafari;
-      },
+    isSupported(): boolean {
+      return !isSafari;
     },
   },
   methods: {

@@ -7,7 +7,6 @@ import { Encryption } from "./models/encryption";
 import { decryptV4, deriveAesGcmKey, isV4Envelope } from "./models/crypto-v4";
 import { EntryStorage } from "./models/storage";
 import { getOTPAuthPerLineFromOPTAuthMigration } from "./models/migration";
-import * as CryptoJS from "crypto-js";
 
 async function init() {
   const i18n = await loadI18nMessages();
@@ -90,16 +89,11 @@ export async function decryptBackupData(
         continue;
       }
 
-      let decryptedJson: string | null = null;
-      if (isV4Envelope(unknownStorageItem.data)) {
-        const key = await deriveAesGcmKey(decryptKey, unknownStorageItem.keyId);
-        decryptedJson = await decryptV4(unknownStorageItem.data, key);
-      } else {
-        decryptedJson = CryptoJS.AES.decrypt(
-          unknownStorageItem.data,
-          decryptKey
-        ).toString(CryptoJS.enc.Utf8);
+      if (!isV4Envelope(unknownStorageItem.data)) {
+        continue;
       }
+      const key = await deriveAesGcmKey(decryptKey, unknownStorageItem.keyId);
+      const decryptedJson = await decryptV4(unknownStorageItem.data, key);
       if (!decryptedJson) {
         continue;
       }
@@ -112,22 +106,8 @@ export async function decryptBackupData(
     } else {
       storageItem = unknownStorageItem;
     }
-    if (!storageItem.secret) {
+    if (!storageItem.secret || storageItem.encrypted) {
       continue;
-    }
-    if (storageItem.encrypted && !passphrase) {
-      continue;
-    }
-    if (storageItem.encrypted && passphrase) {
-      try {
-        storageItem.secret = CryptoJS.AES.decrypt(
-          storageItem.secret,
-          passphrase
-        ).toString(CryptoJS.enc.Utf8);
-        storageItem.encrypted = false;
-      } catch (error) {
-        continue;
-      }
     }
     // storageItem.secret may be empty after decrypt with wrong
     // passphrase

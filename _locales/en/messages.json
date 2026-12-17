@@ -520,5 +520,17 @@
   },
   "activate_auto_filter": {
     "message": "Warning: Smart filter loosely matches the domain name to an account. Always verify that you are on the correct website before entering a code!"
+  },
+  "theme_system": {
+    "message": "System"
+  },
+  "clipboard_auto_clear": {
+    "message": "Clipboard Auto-Clear"
+  },
+  "off": {
+    "message": "Off"
+  },
+  "clear_search": {
+    "message": "Clear search"
   }
 }

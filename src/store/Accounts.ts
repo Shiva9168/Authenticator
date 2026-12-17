@@ -1,5 +1,4 @@
 import { defineStore } from "pinia";
-import * as CryptoJS from "crypto-js";
 import { EntryStorage, BrowserStorage, isOldKey } from "../models/storage";
 import { Encryption } from "../models/encryption";
 import { OTPType, OTPAlgorithm, DataType } from "../models/otp";
@@ -9,8 +8,6 @@ import { isChromium } from "../browser";
 import { StorageLocation, UserSettings } from "../models/settings";
 import { useCurrentViewStore } from "./CurrentView";
 import { useStyleStore } from "./Style";
-
-const LegacyEncryption = "LegacyEncryption";
 
 async function genHash(value: string): Promise<string> {
   const randomValues = window.crypto.getRandomValues(new Uint16Array(8));
@@ -210,108 +207,35 @@ export const useAccountsStore = defineStore("accounts", {
       currentViewStore.changeView("LoadingPage");
 
       let saltedHash = "";
-      let migrationNeeded = false;
       const encKeys = await BrowserStorage.getKeys();
 
-      if (isOldKey(encKeys)) {
-        const key = CryptoJS.AES.decrypt(encKeys.enc, password).toString();
-        const isCorrectPassword = await argonVerify(key, encKeys.hash);
-
-        if (!isCorrectPassword) {
-          this.setWrongPassword();
-          currentViewStore.changeView("EnterPasswordPage");
-          return;
-        }
-
-        this.encryption.set(
-          LegacyEncryption,
-          new Encryption(key, LegacyEncryption)
-        );
-        migrationNeeded = true;
-      } else if (encKeys.length === 0) {
-        this.encryption.set(
-          LegacyEncryption,
-          new Encryption(password, LegacyEncryption)
-        );
-        await this.updateEntries();
-
-        if (this.currentlyEncrypted) {
-          this.setWrongPassword();
-          currentViewStore.changeView("EnterPasswordPage");
-          return;
-        }
-
-        migrationNeeded = true;
-      } else {
-        for (const key of encKeys) {
-          const rawHash = await argonHash(password, key.salt);
-          const possibleHash = rawHash?.split("$")[5];
-          if (!possibleHash) {
-            throw new Error("argon2 did not return a hash!");
-          }
-
-          const isCorrectPassword = await argonVerify(possibleHash, key.hash);
-          if (isCorrectPassword) {
-            this.encryption.set(key.id, new Encryption(possibleHash, key.id));
-            this.defaultEncryption = key.id;
-            saltedHash = possibleHash;
-          }
-        }
-
-        await this.updateEntries();
-
-        if (!saltedHash) {
-          this.setWrongPassword();
-          currentViewStore.changeView("EnterPasswordPage");
-          return;
-        }
+      if (isOldKey(encKeys) || encKeys.length === 0) {
+        this.setWrongPassword();
+        currentViewStore.changeView("EnterPasswordPage");
+        return;
       }
 
-      if (migrationNeeded) {
-        const rawSaltedHash = await genHash(password);
-        const salt = window.atob(rawSaltedHash.split("$")[4]);
-        saltedHash = rawSaltedHash.split("$")[5];
-        const hashOfHash = await genHash(saltedHash);
-
-        if (!saltedHash || !hashOfHash) {
+      for (const key of encKeys) {
+        const rawHash = await argonHash(password, key.salt);
+        const possibleHash = rawHash?.split("$")[5];
+        if (!possibleHash) {
           throw new Error("argon2 did not return a hash!");
         }
 
-        const key: Key = {
-          dataType: DataType.Key,
-          id: crypto.randomUUID(),
-          salt,
-          hash: hashOfHash,
-          version: 3,
-        };
-        const newEncryption = new Encryption(saltedHash, key.id);
-        this.encryption.set(key.id, newEncryption);
-        this.defaultEncryption = key.id;
-
-        const toRemove: string[] = [];
-        for (const entry of this.entries) {
-          if (!entry.secret) {
-            continue;
-          }
-
-          await entry.changeEncryption(newEncryption);
-
-          if (
-            /[0-9A-F]{8}-[0-9A-F]{4}-4[0-9A-F]{3}-[89AB][0-9A-F]{3}-[0-9A-F]{12}/i.test(
-              entry.hash
-            )
-          ) {
-            entry.genUUID();
-            toRemove.push(entry.hash);
-          }
+        const isCorrectPassword = await argonVerify(possibleHash, key.hash);
+        if (isCorrectPassword) {
+          this.encryption.set(key.id, new Encryption(possibleHash, key.id));
+          this.defaultEncryption = key.id;
+          saltedHash = possibleHash;
         }
+      }
 
-        await BrowserStorage.set({ [key.id]: key });
-        await EntryStorage.set(this.entries as never[]);
-        await BrowserStorage.remove(toRemove);
-        await BrowserStorage.remove("key");
+      await this.updateEntries();
 
-        await this.updateEntries();
+      if (!saltedHash) {
+        this.setWrongPassword();
+        currentViewStore.changeView("EnterPasswordPage");
+        return;
       }
 
       if (!saltedHash) {
@@ -443,12 +367,7 @@ export const useAccountsStore = defineStore("accounts", {
       const entries = await EntryStorage.get();
 
       for (const entry of entries) {
-        if (entry.encSecret) {
-          const legacyEncryption = this.encryption.get(LegacyEncryption);
-          if (legacyEncryption) {
-            await entry.applyEncryption(legacyEncryption);
-          }
-        } else if (entry.keyId) {
+        if (entry.keyId) {
           const entryEncryption = this.encryption.get(entry.keyId);
           if (entryEncryption) {
             await entry.applyEncryption(entryEncryption);

@@ -425,14 +425,6 @@ export class EntryStorage {
       delete entry.pinned;
 
       if (!encrypted) {
-        // decrypt the data to export
-        if (entry.encrypted) {
-          const decryptedSecret = encryption.decryptSecretString(entry.secret);
-          if (decryptedSecret !== entry.secret && decryptedSecret !== null) {
-            entry.secret = decryptedSecret;
-            entry.encrypted = false;
-          }
-        }
         // we need correct hash
         if (hash !== entry.hash) {
           _data[entry.hash] = entry;

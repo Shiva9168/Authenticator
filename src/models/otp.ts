@@ -187,15 +187,6 @@ export class OTPEntry implements OTPEntryInterface {
       return;
     }
 
-    if (this.encSecret) {
-      // v2 encryption
-      this.secret = encryption.decryptSecretString(this.encSecret);
-      if (this.secret) {
-        this.encSecret = "";
-      }
-      return;
-    }
-
     // check if its a rawotpstorage
     const decryptedData = await encryption.decryptEncSecret(this);
     if (decryptedData === null) {

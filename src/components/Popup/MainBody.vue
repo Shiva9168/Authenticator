@@ -22,7 +22,7 @@
         v-if="searchText !== ''"
         id="searchClear"
         type="button"
-        aria-label="Clear search"
+        v-bind:aria-label="i18n.clear_search || 'Clear search'"
         v-on:click="clearSearch()"
       >
         &times;

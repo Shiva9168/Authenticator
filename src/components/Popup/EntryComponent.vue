@@ -54,7 +54,7 @@
         v-bind:placeholder="i18n.issuer"
         type="text"
         v-model="entry.issuer"
-        v-on:change="entry.update(encryption)"
+        v-on:change="entry.update()"
       />
     </div>
     <div
@@ -72,7 +72,7 @@
         v-bind:placeholder="i18n.accountName"
         type="text"
         v-model="entry.account"
-        v-on:change="entry.update(encryption)"
+        v-on:change="entry.update()"
       />
     </div>
     <div
@@ -125,7 +125,10 @@ export default defineComponent({
     ...mapState(useMenuStore, ["theme"]),
   },
   props: {
-    entry: OTPEntry,
+    entry: {
+      type: OTPEntry,
+      required: true,
+    },
     tabindex: Number,
   },
   methods: {
