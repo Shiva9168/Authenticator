@@ -161,6 +161,10 @@
     "message": "Translate",
     "description": "Translate."
   },
+  "contribute": {
+    "message": "Contribute",
+    "description": "Contribute."
+  },
   "source": {
     "message": "Source Code",
     "description": "Source Code."
@@ -210,7 +214,7 @@
     "description": "Scale"
   },
   "export_info": {
-    "message": "Warning: no password is set, so backups are unencrypted. To export a single account to another app, tap Edit (pencil) in the header and select its QR icon.",
+    "message": "Warning: no password is set, so backups are unencrypted. To export a single account to another app, hover over it (or tap Edit in the header) and select its QR icon.",
     "description": "Export menu info text"
   },
   "download_backup": {

@@ -54,10 +54,10 @@
       <button
         type="button"
         class="menu-row"
-        v-bind:title="i18n.translate"
-        v-on:click="openLink(links.translate)"
+        v-bind:title="i18n.contribute"
+        v-on:click="openLink(links.contribute)"
       >
-        <span><IconGlobe /></span>{{ i18n.translate }}
+        <span><IconGlobe /></span>{{ i18n.contribute }}
       </button>
       <button
         type="button"
