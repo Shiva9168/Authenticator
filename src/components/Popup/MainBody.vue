@@ -46,7 +46,7 @@
       <button
         type="button"
         class="password-nudge-action"
-        v-on:click="openSecuritySettings()"
+        v-on:click="openSecuritySettings($event)"
       >
         {{ i18n.advisor_insight_password_not_set }}
       </button>
@@ -119,6 +119,7 @@ import EntryComponent from "./EntryComponent.vue";
 import IconKey from "../../../svg/key-solid.svg";
 
 export default defineComponent({
+  name: "MainBody",
   props: {
     isScrolled: {
       type: Boolean,
@@ -156,8 +157,8 @@ export default defineComponent({
     },
   },
   methods: {
-    openSecuritySettings() {
-      useStyleStore().showInfo();
+    openSecuritySettings(event?: MouseEvent) {
+      useStyleStore().showInfo(false, event);
       useCurrentViewStore().changeView("SetPasswordPage");
     },
     dismissPasswordReminder() {

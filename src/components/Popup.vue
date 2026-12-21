@@ -19,16 +19,25 @@
         <MainHeader />
 
         <div class="shell-content" ref="shellContent" @scroll="onShellScroll">
-          <MainBody
-            v-show="activeTab === 'vault'"
-            :isScrolled="isScrolled"
-            v-bind:class="{
-              timeout: style.timeout && !style.isEditing,
-              edit: style.isEditing,
-            }"
-          />
-          <BackupPage v-if="activeTab === 'backup'" class="tab-page" />
-          <MenuPage v-if="activeTab === 'settings'" class="tab-page" />
+          <Transition :name="tabTransition" mode="out-in">
+            <KeepAlive include="MainBody">
+              <MainBody
+                v-if="activeTab === 'vault'"
+                key="vault"
+                :isScrolled="isScrolled"
+                v-bind:class="{
+                  timeout: style.timeout && !style.isEditing,
+                  edit: style.isEditing,
+                }"
+              />
+              <BackupPage
+                v-else-if="activeTab === 'backup'"
+                key="backup"
+                class="tab-page"
+              />
+              <MenuPage v-else key="settings" class="tab-page" />
+            </KeepAlive>
+          </Transition>
         </div>
 
         <BottomNav v-show="!isPopupWindow" />
@@ -99,6 +108,7 @@ export default defineComponent({
     return {
       hideoutline: true,
       isScrolled: false,
+      tabTransition: "tab-slide-left",
       detachElasticScroll: null as (() => void) | null,
       systemPrefersDark:
         typeof window !== "undefined" &&
@@ -134,6 +144,22 @@ export default defineComponent({
     },
   },
   watch: {
+    activeTab(nextTab: string, prevTab: string) {
+      const order: Record<string, number> = {
+        vault: 0,
+        backup: 1,
+        settings: 2,
+      };
+      this.tabTransition =
+        (order[nextTab] ?? 0) >= (order[prevTab] ?? 0)
+          ? "tab-slide-left"
+          : "tab-slide-right";
+      const shell = this.$refs.shellContent as HTMLElement | undefined;
+      if (shell) {
+        shell.scrollTop = 0;
+        this.isScrolled = false;
+      }
+    },
     isLocked(val: boolean) {
       if (!val) {
         this.$nextTick(() => this.bindElasticScroll());

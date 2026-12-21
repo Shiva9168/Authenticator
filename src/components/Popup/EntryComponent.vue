@@ -65,31 +65,44 @@
           timeout: isExpiring,
         }"
       >
-        <span v-if="justCopied" class="copied-pill">{{
-          i18n.copied_inline
-        }}</span>
-        <span v-else-if="style.isEditing || noCopy(entry.code)">{{
-          style.isEditing ? showBulls(entry) : showCode(entry.code)
-        }}</span>
-        <span v-else class="odometer-code" :aria-label="entry.code">
+        <Transition name="fade-pill" mode="out-in">
+          <span v-if="justCopied" key="copied" class="copied-pill">{{
+            i18n.copied_inline
+          }}</span>
           <span
-            v-for="item in codeChars"
-            :key="item.index"
-            class="odometer-slot"
-            :class="{ 'odometer-space': item.char === ' ' }"
+            v-else-if="style.isEditing || noCopy(entry.code)"
+            key="static"
+            >{{
+              style.isEditing ? showBulls(entry) : showCode(entry.code)
+            }}</span
+          >
+          <span
+            v-else
+            key="odometer"
+            class="odometer-code"
+            :aria-label="entry.code"
           >
             <span
-              v-if="/^[0-9]$/.test(item.char)"
-              class="odometer-reel"
-              :style="{ transform: `translateY(-${Number(item.char) * 10}%)` }"
+              v-for="item in codeChars"
+              :key="item.index"
+              class="odometer-slot"
+              :class="{ 'odometer-space': item.char === ' ' }"
             >
-              <span v-for="d in 10" :key="d - 1" class="odometer-digit">{{
-                d - 1
-              }}</span>
+              <span
+                v-if="/^[0-9]$/.test(item.char)"
+                class="odometer-reel"
+                :style="{
+                  transform: `translateY(-${Number(item.char) * 10}%)`,
+                }"
+              >
+                <span v-for="d in 10" :key="d - 1" class="odometer-digit">{{
+                  d - 1
+                }}</span>
+              </span>
+              <span v-else class="odometer-char">{{ item.char }}</span>
             </span>
-            <span v-else class="odometer-char">{{ item.char }}</span>
           </span>
-        </span>
+        </Transition>
       </div>
 
       <div
@@ -121,6 +134,32 @@
         v-on:click.stop="nextCode(entry)"
       >
         <IconRedo />
+      </div>
+
+      <div
+        v-if="!compactMode && !style.isEditing && !noCopy(entry.code)"
+        class="entry-quick-actions"
+      >
+        <button
+          v-if="shouldShowQrIcon(entry)"
+          type="button"
+          class="entry-quick-btn"
+          :title="i18n.show_qr"
+          :aria-label="i18n.show_qr"
+          v-on:click.stop="showQr(entry)"
+        >
+          <IconQr />
+        </button>
+        <button
+          type="button"
+          class="entry-quick-btn"
+          :class="{ pinned: entry.pinned }"
+          :title="i18n.pin"
+          :aria-label="i18n.pin"
+          v-on:click.stop="pin(entry)"
+        >
+          <IconPin />
+        </button>
       </div>
     </div>
 
@@ -244,8 +283,7 @@ export default defineComponent({
       "encryption",
     ]),
     ...mapState(useStyleStore, ["style"]),
-    ...mapState(useMenuStore, ["avatarStyle"]),
-    ...mapState(useMenuStore, ["theme"]),
+    ...mapState(useMenuStore, ["avatarStyle", "theme", "compactMode"]),
     isExpiring(): boolean {
       const period = Math.max(1, this.entry.period || 30);
       const elapsed = ((this.second % period) + period) % period;

@@ -201,9 +201,18 @@ export function attachElasticScroll(el: HTMLElement): () => void {
   };
 
   const springBack = () => {
+    if (resetTimer) {
+      clearTimeout(resetTimer);
+      resetTimer = null;
+    }
     const target = getTarget();
+    const hadOffset = offset !== 0;
     offset = 0;
-    if (!target) {
+    if (!target || !hadOffset) {
+      if (target) {
+        target.style.transition = "";
+        target.style.transform = "";
+      }
       return;
     }
     const cleanup = () => {
@@ -211,7 +220,7 @@ export function attachElasticScroll(el: HTMLElement): () => void {
       target.removeEventListener("transitionend", cleanup);
     };
     target.addEventListener("transitionend", cleanup);
-    target.style.transition = "transform 280ms cubic-bezier(0.22, 1, 0.36, 1)";
+    target.style.transition = "transform 260ms cubic-bezier(0.22, 1, 0.36, 1)";
     target.style.transform = "";
   };
 
@@ -220,6 +229,16 @@ export function attachElasticScroll(el: HTMLElement): () => void {
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
     ) {
+      return;
+    }
+
+    if (
+      el.closest(".is-editing") ||
+      document.body.querySelector(".entry-dragging")
+    ) {
+      if (offset !== 0) {
+        springBack();
+      }
       return;
     }
 
@@ -246,24 +265,23 @@ export function attachElasticScroll(el: HTMLElement): () => void {
       return;
     }
 
-    const resistance = 1 - Math.min(0.85, Math.abs(offset) / 32);
-    const delta = e.deltaY * 0.18 * resistance;
-    offset = Math.max(-24, Math.min(24, offset + delta));
+    const resistance = 1 - Math.min(0.85, Math.abs(offset) / 18);
+    const delta = e.deltaY * 0.14 * resistance;
+    offset = Math.max(-14, Math.min(14, offset + delta));
     target.style.transition = "none";
     target.style.transform = `translate3d(0, ${-offset.toFixed(1)}px, 0)`;
 
     if (resetTimer) {
       clearTimeout(resetTimer);
     }
-    resetTimer = setTimeout(springBack, 90);
+    resetTimer = setTimeout(springBack, 80);
   };
 
   el.addEventListener("wheel", onWheel, { passive: true });
+  el.addEventListener("mouseleave", springBack);
   return () => {
     el.removeEventListener("wheel", onWheel);
-    if (resetTimer) {
-      clearTimeout(resetTimer);
-    }
+    el.removeEventListener("mouseleave", springBack);
     springBack();
   };
 }

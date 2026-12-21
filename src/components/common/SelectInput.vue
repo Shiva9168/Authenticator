@@ -35,6 +35,7 @@
           v-if="isOpen"
           :id="listboxId"
           class="bw-select-menu"
+          :class="{ 'drop-up': dropUp }"
           role="listbox"
           @keydown="onMenuKeydown"
         >
@@ -99,6 +100,7 @@ export default defineComponent({
       selectId: `bw-select-${selectUid}`,
       listboxId: `bw-select-list-${selectUid}`,
       isOpen: false,
+      dropUp: false,
       activeIndex: -1,
       optionRefs: [] as HTMLButtonElement[],
       options: [] as Array<{ value: string; label: string }>,
@@ -135,6 +137,14 @@ export default defineComponent({
         return;
       }
       this.syncOptions();
+      const triggerEl = this.$refs.trigger as HTMLElement | undefined;
+      if (triggerEl && typeof window !== "undefined") {
+        const rect = triggerEl.getBoundingClientRect();
+        const spaceBelow = window.innerHeight - rect.bottom;
+        this.dropUp = spaceBelow < 180 && rect.top > spaceBelow;
+      } else {
+        this.dropUp = false;
+      }
       this.optionRefs = [];
       this.isOpen = true;
       const selectedIdx = this.options.findIndex(

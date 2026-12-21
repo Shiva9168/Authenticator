@@ -1,3 +1,4 @@
+import { nextTick } from "vue";
 import { defineStore } from "pinia";
 import { UserSettings } from "../models/settings";
 import { ManagedStorage } from "../models/storage";
@@ -148,7 +149,7 @@ export const useMenuStore = defineStore("menu", {
 
       const doc = document as Document & {
         startViewTransition?: (
-          cb: () => void
+          cb: () => void | Promise<void>
         ) => {
           ready: Promise<void>;
         };
@@ -175,7 +176,10 @@ export const useMenuStore = defineStore("menu", {
       document.documentElement.style.setProperty("--wipe-y", `${y}px`);
       document.documentElement.style.setProperty("--wipe-r", `${maxRadius}px`);
 
-      doc.startViewTransition(apply);
+      doc.startViewTransition(async () => {
+        apply();
+        await nextTick();
+      });
     },
     setAutolock(autolock: number) {
       this.autolock = autolock;
