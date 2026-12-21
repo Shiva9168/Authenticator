@@ -210,7 +210,7 @@
     "description": "Scale"
   },
   "export_info": {
-    "message": "Warning: all backups are unencrypted. Want to add an account to another app? Hover over the top right part of any account and hit the hidden button.",
+    "message": "Warning: no password is set, so backups are unencrypted. To export a single account to another app, tap Edit (pencil) in the header and select its QR icon.",
     "description": "Export menu info text"
   },
   "download_backup": {
@@ -262,7 +262,7 @@
     "description": "Error password warning when import backups."
   },
   "local_passphrase_warning": {
-    "message": "Your password is stored locally, please change it in the security menu immediately.",
+    "message": "Your password is stored locally, please change it in Security settings immediately.",
     "description": "localStorage password warning."
   },
   "remove": {
@@ -278,7 +278,7 @@
     "description": "Search"
   },
   "popout": {
-    "message": "Popup mode",
+    "message": "Open in pop-out window",
     "description": "Make window turn into persistent popup"
   },
   "lock": {
@@ -423,7 +423,7 @@
     "message": "Enable auto-lock to protect your data."
   },
   "advisor_insight_browser_sync_not_enabled": {
-    "message": "Browser sync is disabled. Enabling it allows accounts to be synced across browsers."
+    "message": "Browser sync is disabled. Enabling it allows accounts to be synced across your synced browser profile."
   },
   "advisor_insight_auto_fill_not_enabled": {
     "message": "Autofill can be enabled to automatically fill codes into websites."
@@ -483,7 +483,7 @@
     "message": "Allows auto-lock to work."
   },
   "permission_scripting": {
-    "message": "Inject scripts into he current tab to scan QR codes and allow auto-fill to work."
+    "message": "Inject scripts into the current tab to scan QR codes and allow auto-fill to work."
   },
   "permission_clipboard_write": {
     "message": "Grants write-only access to the clipboard to copy codes to clipboard when you click on the account."
@@ -513,7 +513,7 @@
     "message": "You must disable OneDrive backup first."
   },
   "permission_unknown_permission": {
-    "message": "Unknown permission. If see this message, please send a bug report."
+    "message": "Unknown permission. If you see this message, please send a bug report."
   },
   "phrase_wrong": {
     "message": "Password incorrect"
@@ -532,5 +532,86 @@
   },
   "clear_search": {
     "message": "Clear search"
+  },
+  "compact_mode": {
+    "message": "Compact Density"
+  },
+  "vault": {
+    "message": "Vault"
+  },
+  "back": {
+    "message": "Back"
+  },
+  "copied_inline": {
+    "message": "Copied"
+  },
+  "popup_width": {
+    "message": "Popup Width"
+  },
+  "popup_width_compact": {
+    "message": "Compact (360px)"
+  },
+  "popup_width_default": {
+    "message": "Default (420px)"
+  },
+  "popup_width_wide": {
+    "message": "Wide (500px)"
+  },
+  "show_qr": {
+    "message": "Show QR code"
+  },
+  "pin": {
+    "message": "Pin"
+  },
+  "delete": {
+    "message": "Delete"
+  },
+  "reorder": {
+    "message": "Reorder"
+  },
+  "connected": {
+    "message": "Connected"
+  },
+  "not_connected": {
+    "message": "Not connected"
+  },
+  "file_backup_import": {
+    "message": "File Backup & Import"
+  },
+  "cloud_sync": {
+    "message": "Cloud Sync"
+  },
+  "import_section": {
+    "message": "Import Accounts"
+  },
+  "import_qr_hint": {
+    "message": "Import from saved QR code images"
+  },
+  "import_otp_hint": {
+    "message": "Import otpauth:// or migration URLs"
+  },
+  "search_shortcut_hint": {
+    "message": "Press / to search"
+  },
+  "theme_graphite": {
+    "message": "Graphite"
+  },
+  "avatar_style": {
+    "message": "Avatar Style"
+  },
+  "avatar_style_monochrome": {
+    "message": "Monochrome"
+  },
+  "avatar_style_colored": {
+    "message": "Colored"
+  },
+  "import_overwrite_notice": {
+    "message": "New accounts will be added to your vault. Any existing account matching an imported backup entry will be updated/overwritten."
+  },
+  "close": {
+    "message": "Close"
+  },
+  "capture_unsupported_url": {
+    "message": "QR scanning is not supported on this page. Open a webpage or use Import QR Images."
   }
 }

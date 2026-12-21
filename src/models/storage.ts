@@ -2,6 +2,7 @@ import { Encryption } from "./encryption";
 import { OTPEntry, OTPType, OTPAlgorithm, CodeState } from "./otp";
 import { StorageLocation, UserSettings } from "./settings";
 import { DataType } from "./otp";
+import { getNextDefaultIssuer } from "../utils";
 export class BrowserStorage {
   private static async getStorageLocation(): Promise<StorageLocation> {
     await UserSettings.updateItems();
@@ -12,55 +13,14 @@ export class BrowserStorage {
       managedLocation === StorageLocation.Sync ||
       managedLocation === StorageLocation.Local
     ) {
-      return new Promise((resolve) => {
-        if (UserSettings.items.storageLocation !== managedLocation) {
-          UserSettings.items.storageLocation = managedLocation;
-          UserSettings.commitItems();
-        }
-        resolve(managedLocation);
-        return;
-      });
-    } else if (
-      UserSettings.items.storageLocation !== StorageLocation.Sync &&
-      UserSettings.items.storageLocation !== StorageLocation.Local
-    ) {
-      return new Promise((resolve, reject) => {
-        let amountSync: number;
-        let amountLocal: number;
-        chrome.storage.local.get((local) => {
-          amountLocal = Object.keys(local).length;
-          if (local.LocalStorage) {
-            amountLocal--;
-          }
-          try {
-            chrome.storage.sync.get((sync) => {
-              amountSync = Object.keys(sync).length;
-              // If storage location can't be found try to auto-detect storage
-              // location
-              if (amountLocal > amountSync && amountSync === 0) {
-                UserSettings.items.storageLocation = StorageLocation.Local;
-              } else if (amountLocal < amountSync && amountLocal === 0) {
-                UserSettings.items.storageLocation = StorageLocation.Sync;
-              } else {
-                // Use default
-                UserSettings.items.storageLocation = StorageLocation.Sync;
-              }
-              UserSettings.commitItems();
-              resolve(UserSettings.items.storageLocation);
-              return;
-            });
-          } catch (error) {
-            reject(error);
-            return;
-          }
-        });
-      });
-    } else {
-      return new Promise((resolve) => {
-        resolve(UserSettings.items.storageLocation || StorageLocation.Sync);
-        return;
-      });
+      if (UserSettings.items.storageLocation !== managedLocation) {
+        UserSettings.items.storageLocation = managedLocation;
+        UserSettings.commitItems();
+      }
+      return managedLocation;
     }
+
+    return UserSettings.items.storageLocation || StorageLocation.Local;
   }
 
   // TODO: promise this
@@ -543,6 +503,16 @@ export class EntryStorage {
       ) {
         entryData.hash = crypto.randomUUID();
         delete data[hash];
+      }
+
+      if (!entryData.issuer || !entryData.issuer.trim()) {
+        const existing = Object.values(_data)
+          .filter(
+            (item): item is RawOTPStorage =>
+              typeof item === "object" && item !== null && "issuer" in item
+          )
+          .map((item) => ({ issuer: item.issuer }));
+        entryData.issuer = getNextDefaultIssuer(existing);
       }
 
       const entry = new OTPEntry(entryData, encryption);

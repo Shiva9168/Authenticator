@@ -6,10 +6,45 @@ import { loadI18nMessages } from "./store/i18n";
 import { Encryption } from "./models/encryption";
 import { decryptV4, deriveAesGcmKey, isV4Envelope } from "./models/crypto-v4";
 import { EntryStorage } from "./models/storage";
+import { UserSettings } from "./models/settings";
+import { normalizeImportKeys } from "./models/import-keys";
 import { getOTPAuthPerLineFromOPTAuthMigration } from "./models/migration";
+
+export { normalizeImportKeys };
+
+function applyImportTheme(theme?: string) {
+  const systemDark =
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+  const resolved =
+    theme === "auto"
+      ? systemDark
+        ? "dark"
+        : "normal"
+      : theme === "dark" ||
+        theme === "graphite" ||
+        theme === "normal" ||
+        theme === "accessibility"
+      ? theme
+      : theme === "darknp"
+      ? "graphite"
+      : "dark";
+
+  const root = document.documentElement;
+  root.classList.remove(
+    "theme-dark",
+    "theme-graphite",
+    "theme-normal",
+    "theme-accessibility"
+  );
+  root.classList.add(`theme-${resolved}`);
+}
 
 async function init() {
   const i18n = await loadI18nMessages();
+  await UserSettings.updateItems();
+  applyImportTheme(UserSettings.items.theme);
+
   const app = createApp(ImportView);
   app.config.globalProperties.i18n = i18n;
 
@@ -35,7 +70,7 @@ async function init() {
   app.config.globalProperties.$entries = entries;
   app.config.globalProperties.$encryption = encryption;
 
-  app.mount("#import");
+  app.mount("#app");
 
   // Set title
   try {
@@ -133,20 +168,10 @@ async function findAndUnlockKey(
     return null;
   }
 
-  const rawHash = await new Promise((resolve: (value: string) => void) => {
-    const iframe = document.getElementById("argon-sandbox");
-    const message = {
-      action: "hash",
-      value: password,
-      salt: key.salt,
-    };
-    if (iframe) {
-      window.addEventListener("message", (response) => {
-        resolve(response.data.response);
-      });
-      // @ts-expect-error bad typings
-      iframe.contentWindow.postMessage(message, "*");
-    }
+  const rawHash = await postArgonMessage({
+    action: "hash",
+    value: password,
+    salt: key.salt,
   });
 
   // https://passlib.readthedocs.io/en/stable/lib/passlib.hash.argon2.html#format-algorithm
@@ -157,29 +182,49 @@ async function findAndUnlockKey(
 
   // verify user password by comparing their password hash with the
   // hash of their password's hash
-  const isCorrectPassword = await new Promise(
-    (resolve: (value: string) => void) => {
-      const iframe = document.getElementById("argon-sandbox");
-      const message = {
-        action: "verify",
-        value: possibleHash,
-        hash: key.hash,
-      };
-      if (iframe) {
-        window.addEventListener("message", (response) => {
-          resolve(response.data.response);
-        });
-        // @ts-expect-error bad typings
-        iframe.contentWindow.postMessage(message, "*");
-      }
-    }
-  );
+  const isCorrectPassword = await postArgonMessage({
+    action: "verify",
+    value: possibleHash,
+    hash: key.hash,
+  });
 
   if (!isCorrectPassword) {
     return null;
   }
 
   return possibleHash;
+}
+
+function postArgonMessage(message: Record<string, unknown>): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const iframe = document.getElementById(
+      "argon-sandbox"
+    ) as HTMLIFrameElement | null;
+    if (!iframe || !iframe.contentWindow) {
+      reject(new Error("Missing argon-sandbox iframe"));
+      return;
+    }
+    const targetWindow = iframe.contentWindow;
+    const requestId = crypto.randomUUID();
+    const timer = window.setTimeout(() => {
+      window.removeEventListener("message", handler);
+      reject(new Error("Argon2 sandbox request timed out"));
+    }, 30000);
+    const handler = (response: MessageEvent) => {
+      if (
+        response.source !== targetWindow ||
+        !response.data ||
+        response.data.requestId !== requestId
+      ) {
+        return;
+      }
+      window.clearTimeout(timer);
+      window.removeEventListener("message", handler);
+      resolve(response.data.response);
+    };
+    window.addEventListener("message", handler);
+    targetWindow.postMessage({ ...message, requestId }, "*");
+  });
 }
 
 export async function getEntryDataFromOTPAuthPerLine(importCode: string) {
