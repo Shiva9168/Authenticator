@@ -52,7 +52,7 @@ function showToast(text: string) {
 }
 
 if (!document.getElementById("__ga_grayLayout__")) {
-  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     switch (message.action) {
       case "capture":
         sendResponse("beginCapture");

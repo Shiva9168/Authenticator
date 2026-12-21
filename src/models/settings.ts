@@ -1,3 +1,10 @@
+import {
+  decryptV4,
+  deriveAesGcmKey,
+  encryptV4,
+  isV4Envelope,
+} from "./crypto-v4";
+
 export enum StorageLocation {
   Sync = "sync",
   Local = "local",
@@ -13,6 +20,7 @@ interface UserSettingsData {
   dropboxEncrypted?: boolean;
   dropboxRevoked?: boolean;
   dropboxToken?: string;
+  encodedPhrase?: string;
   lastRemindingBackupTime?: number;
   offset?: number;
   oneDriveBusiness?: boolean;
@@ -26,9 +34,11 @@ interface UserSettingsData {
   advisorIgnoreList?: string[];
   autofill?: boolean;
   autolock?: number;
+  avatarStyle?: "monochrome" | "colored";
   clipboardClearSeconds?: number;
+  compactMode?: boolean;
   enableContextMenu?: boolean;
-  encodedPhrase?: string;
+  popupWidth?: number;
   smartFilter?: boolean;
   theme?: string;
   zoom?: number;
@@ -44,6 +54,7 @@ const LocalUserSettingsDataKeys = [
   "dropboxEncrypted",
   "dropboxRevoked",
   "dropboxToken",
+  "encodedPhrase",
   "lastRemindingBackupTime",
   "offset",
   "oneDriveBusiness",
@@ -54,11 +65,124 @@ const LocalUserSettingsDataKeys = [
   "storageLocation",
 ];
 
+const OAUTH_TOKEN_KEYS = [
+  "driveToken",
+  "driveRefreshToken",
+  "dropboxToken",
+  "oneDriveToken",
+  "oneDriveRefreshToken",
+] as const;
+
+type SessionCreds = {
+  passwordHash: string;
+  keyId: string;
+};
+
+async function getSessionCredentials(
+  override?: SessionCreds | null
+): Promise<SessionCreds | null> {
+  if (override !== undefined) {
+    return override && override.passwordHash && override.keyId
+      ? override
+      : null;
+  }
+  if (typeof chrome !== "undefined" && chrome.storage?.session?.get) {
+    const {
+      cachedPassphrase,
+      cachedKeyId,
+    } = await chrome.storage.session.get();
+    if (
+      typeof cachedPassphrase === "string" &&
+      cachedPassphrase &&
+      typeof cachedKeyId === "string" &&
+      cachedKeyId
+    ) {
+      return { passwordHash: cachedPassphrase, keyId: cachedKeyId };
+    }
+  }
+  return null;
+}
+
+async function decryptStoredTokens(
+  data: UserSettingsData,
+  creds: SessionCreds | null
+): Promise<void> {
+  if (!creds) {
+    return;
+  }
+  let aesKey: CryptoKey | null = null;
+  for (const keyName of OAUTH_TOKEN_KEYS) {
+    const val = data[keyName];
+    if (typeof val !== "string" || !isV4Envelope(val)) {
+      continue;
+    }
+    try {
+      if (!aesKey) {
+        aesKey = await deriveAesGcmKey(creds.passwordHash, creds.keyId);
+      }
+      const decrypted = await decryptV4(val, aesKey);
+      data[keyName] = decrypted || undefined;
+    } catch {
+      data[keyName] = undefined;
+    }
+  }
+}
+
+async function encryptTokensForStorage(
+  data: UserSettingsData,
+  creds: SessionCreds | null
+): Promise<UserSettingsData> {
+  const copy: UserSettingsData = JSON.parse(JSON.stringify(data));
+  if (!creds) {
+    return copy;
+  }
+  let aesKey: CryptoKey | null = null;
+  for (const keyName of OAUTH_TOKEN_KEYS) {
+    const val = copy[keyName];
+    if (typeof val !== "string" || !val || isV4Envelope(val)) {
+      continue;
+    }
+    if (!aesKey) {
+      aesKey = await deriveAesGcmKey(creds.passwordHash, creds.keyId);
+    }
+    copy[keyName] = await encryptV4(val, aesKey);
+  }
+  return copy;
+}
+
 export class UserSettings {
   static items: UserSettingsData = {};
 
-  static async updateItems() {
-    UserSettings.items = await UserSettings.getAllItems();
+  static async updateItems(credsOverride?: SessionCreds | null) {
+    const items = await UserSettings.getAllItems();
+    const creds = await getSessionCredentials(credsOverride);
+    await decryptStoredTokens(items, creds);
+    UserSettings.items = items;
+  }
+
+  static async migratePlaintextTokens(passwordHash: string, keyId: string) {
+    const creds = passwordHash && keyId ? { passwordHash, keyId } : null;
+    if (!creds) {
+      return;
+    }
+    const raw = await UserSettings.getAllItems();
+    const hasPlaintext = OAUTH_TOKEN_KEYS.some((k) => {
+      const val = raw[k];
+      return typeof val === "string" && val.length > 0 && !isV4Envelope(val);
+    });
+    if (hasPlaintext) {
+      UserSettings.items = raw;
+      await decryptStoredTokens(UserSettings.items, creds);
+      await UserSettings.commitItems(creds);
+    } else {
+      await decryptStoredTokens(raw, creds);
+      UserSettings.items = raw;
+    }
+  }
+
+  static async reencryptTokens(passwordHash: string, keyId: string) {
+    const creds = passwordHash && keyId ? { passwordHash, keyId } : null;
+    await UserSettings.commitItems(creds);
   }
 
   static async convertFromLocalStorage(
@@ -84,32 +208,34 @@ export class UserSettings {
     await UserSettings.commitItems();
   }
 
-  static async commitItems() {
+  static async commitItems(credsOverride?: SessionCreds | null) {
     const storageLocation =
       UserSettings.items.storageLocation || StorageLocation.Local;
+    const creds = await getSessionCredentials(credsOverride);
+    const prepared = await encryptTokensForStorage(UserSettings.items, creds);
 
     if (storageLocation === StorageLocation.Local) {
       await chrome.storage[storageLocation].set({
         // JSON.parse(JSON.stringify()) strips functions (e.g. getItem, setItem, ...) which may have been added to the object.
         // Without this, a crash may occur as chrome.storage throws an error when trying to serialize a function.
-        UserSettings: JSON.parse(JSON.stringify(UserSettings.items)),
+        UserSettings: prepared,
       });
     } else {
       const { syncableSettings, localSettings } = UserSettings.splitSettings(
-        UserSettings.items
+        prepared
       );
 
       await Promise.all([
         chrome.storage[StorageLocation.Local].set({
-          UserSettings: JSON.parse(JSON.stringify(localSettings)),
+          UserSettings: localSettings,
         }),
         chrome.storage[StorageLocation.Sync].set({
-          UserSettings: JSON.parse(JSON.stringify(syncableSettings)),
+          UserSettings: syncableSettings,
         }),
       ]);
     }
 
-    await UserSettings.updateItems();
+    await UserSettings.updateItems(credsOverride);
   }
 
   static async removeItem(key: keyof UserSettingsData) {
@@ -177,6 +303,7 @@ export class UserSettings {
 
 type BooleanOption =
   | "autofill"
+  | "compactMode"
   | "driveEncrypted"
   | "driveRevoked"
   | "dropboxEncrypted"
@@ -192,6 +319,7 @@ type NumberOption =
   | "clipboardClearSeconds"
   | "lastRemindingBackupTime"
   | "offset"
+  | "popupWidth"
   | "zoom";
 
 type JSONOption = "advisorIgnoreList";
@@ -199,6 +327,7 @@ type JSONOption = "advisorIgnoreList";
 function isBooleanOption(key: string): key is BooleanOption {
   return [
     "autofill",
+    "compactMode",
     "driveEncrypted",
     "driveRevoked",
     "dropboxEncrypted",
@@ -217,6 +346,7 @@ function isNumberOption(key: string): key is NumberOption {
     "clipboardClearSeconds",
     "lastRemindingBackupTime",
     "offset",
+    "popupWidth",
     "zoom",
   ].includes(key);
 }

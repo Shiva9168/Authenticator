@@ -53,6 +53,9 @@ export const useAccountsStore = defineStore("accounts", {
         Boolean(this.matchedEntries && this.matchedEntries.length)
       );
     },
+    isLocked(state): boolean {
+      return Boolean(state.shouldShowPassphrase && !state.defaultEncryption);
+    },
     currentlyEncrypted(state): boolean {
       for (const entry of state.entries) {
         if (entry.secret === null) {
@@ -107,12 +110,8 @@ export const useAccountsStore = defineStore("accounts", {
       this.showSearch = true;
     },
     updateCodes() {
-      let second = new Date().getSeconds();
-      if (UserSettings.items.offset) {
-        second += Number(UserSettings.items.offset) + 60;
-      }
-
-      second = second % 60;
+      const offset = Number(UserSettings.items.offset) || 0;
+      const second = Math.floor(Date.now() / 1000) + offset;
       this.second = second;
 
       let encrypted = false;
@@ -172,6 +171,17 @@ export const useAccountsStore = defineStore("accounts", {
     },
     markInitComplete() {
       this.initComplete = true;
+    },
+    lockVault() {
+      this.entries = [];
+      this.encryption.clear();
+      this.defaultEncryption = "";
+      this.exportData = {};
+      this.exportEncData = {};
+      this.shouldShowPassphrase = true;
+      this.wrongPassword = false;
+      this.sectorStart = false;
+      void UserSettings.updateItems(null);
     },
     async deleteCode(hash: string) {
       const index = this.entries.findIndex((entry) => entry.hash === hash);
@@ -262,6 +272,12 @@ export const useAccountsStore = defineStore("accounts", {
       }
 
       if (!this.currentlyEncrypted) {
+        this.shouldShowPassphrase = false;
+        this.wrongPassword = false;
+        await UserSettings.migratePlaintextTokens(
+          saltedHash,
+          defaultEncryption.getEncryptionKeyId()
+        );
         chrome.runtime.sendMessage({
           action: "cachePassphrase",
           value: saltedHash,
@@ -314,6 +330,7 @@ export const useAccountsStore = defineStore("accounts", {
 
         await BrowserStorage.set({ [key.id]: key });
         await EntryStorage.set(this.entries as never[]);
+        await UserSettings.reencryptTokens(saltedHash, key.id);
 
         if (this.entries.length !== 0) {
           for (const storedKey of keys) {
@@ -345,6 +362,7 @@ export const useAccountsStore = defineStore("accounts", {
           await entry.changeEncryption(new Encryption("", ""));
         }
         await EntryStorage.set(this.entries as never[]);
+        await UserSettings.reencryptTokens("", "");
 
         await BrowserStorage.remove("key");
         const keyId = this.encryption

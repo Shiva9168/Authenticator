@@ -62,8 +62,10 @@ class Argon {
           encoded: hash,
         })
         .then(() => resolve(true))
-        .catch((e: { message: string; code: number }) => {
-          console.error("Error decoding hash", e);
+        .catch((e: { message?: string; code?: number }) => {
+          if (e?.code !== -35) {
+            console.warn("Argon2 verify error:", e?.message || e);
+          }
           resolve(false);
         });
     });

@@ -1,4 +1,5 @@
 import { getCredentials } from "./models/credentials";
+import { APP_LINKS } from "./config/links";
 import { Encryption } from "./models/encryption";
 import { EntryStorage, ManagedStorage } from "./models/storage";
 import { Dropbox, Drive, OneDrive } from "./models/backup";
@@ -16,8 +17,22 @@ import { UserSettings } from "./models/settings";
 
 let contentTab: chrome.tabs.Tab | undefined;
 
+async function isVaultLocked(): Promise<boolean> {
+  const hasKey = await EntryStorage.hasEncryptionKey();
+  if (!hasKey) {
+    return false;
+  }
+  const { cachedPassphrase, cachedKeyId } = await chrome.storage.session.get();
+  return !cachedPassphrase || !cachedKeyId;
+}
+
 chrome.runtime.onMessage.addListener(async (message, sender) => {
+  if (sender.id && sender.id !== chrome.runtime.id) {
+    return;
+  }
+
   await UserSettings.updateItems();
+  const isExtensionPage = !sender.tab;
 
   if (message.action === "getCapture") {
     if (!sender.tab) {
@@ -34,6 +49,9 @@ chrome.runtime.onMessage.addListener(async (message, sender) => {
   } else if (message.action === "getTotp") {
     getTotp(message.info);
   } else if (message.action === "cachePassphrase") {
+    if (!isExtensionPage) {
+      return;
+    }
     chrome.storage.session.set({
       cachedPassphrase: message.value,
       cachedKeyId: message.keyId,
@@ -41,15 +59,30 @@ chrome.runtime.onMessage.addListener(async (message, sender) => {
     chrome.alarms.clear("autolock");
     setAutolock();
   } else if (["dropbox", "drive", "onedrive"].indexOf(message.action) > -1) {
+    if (!isExtensionPage) {
+      return;
+    }
     getBackupToken(message.action);
   } else if (message.action === "lock") {
+    if (!isExtensionPage) {
+      return;
+    }
     chrome.storage.session.set({ cachedPassphrase: null, cachedKeyId: null });
   } else if (message.action === "resetAutolock") {
+    if (!isExtensionPage) {
+      return;
+    }
     chrome.alarms.clear("autolock");
     setAutolock();
   } else if (message.action === "updateContentTab") {
+    if (!isExtensionPage) {
+      return;
+    }
     contentTab = message.data;
   } else if (message.action === "updateContextMenu") {
+    if (!isExtensionPage) {
+      return;
+    }
     updateContextMenu();
   }
 
@@ -81,6 +114,11 @@ async function getTotp(text: string, silent = false) {
     return false;
   }
   const id = contentTab.id;
+
+  if (await isVaultLocked()) {
+    !silent && chrome.tabs.sendMessage(id, { action: "errorenc" });
+    return false;
+  }
 
   if (text.indexOf("otpauth://") !== 0) {
     if (text.indexOf("otpauth-migration://") === 0) {
@@ -425,6 +463,9 @@ function getBackupToken(service: string) {
 }
 
 async function uploadBackup(service: string) {
+  if (await isVaultLocked()) {
+    return;
+  }
   const { cachedPassphrase, cachedKeyId } = await chrome.storage.session.get();
   const encryption = new Encryption(cachedPassphrase, cachedKeyId);
 
@@ -454,11 +495,7 @@ chrome.runtime.onInstalled.addListener(async (details) => {
     return;
   }
 
-  let url: string | null = null;
-
-  if (isChrome) {
-    url = "https://otp.ee/chromeissues";
-  }
+  const url: string | null = APP_LINKS.installHelp || null;
 
   if (url) {
     chrome.tabs.create({ url, active: true });
@@ -475,7 +512,7 @@ chrome.commands.onCommand.addListener(async (command: string) => {
 
   switch (command) {
     case "scan-qr":
-      if (cachedPassphrase === null || cachedPassphrase === undefined) {
+      if (await isVaultLocked()) {
         return;
       }
 
@@ -496,6 +533,9 @@ chrome.commands.onCommand.addListener(async (command: string) => {
       break;
 
     case "autofill":
+      if (await isVaultLocked()) {
+        return;
+      }
       tab = await getCurrentTab();
       if (okToInjectContentScript(tab)) {
         await chrome.scripting.executeScript({
@@ -579,7 +619,7 @@ async function updateContextMenu() {
           });
           if (!contextMenuListenerRegistered) {
             contextMenuListenerRegistered = true;
-            chrome.contextMenus.onClicked.addListener((info, tab) => {
+            chrome.contextMenus.onClicked.addListener((_info, tab) => {
               let popupUrl = "view/popup.html?popup=true";
               if (tab && tab.url && tab.title) {
                 popupUrl +=
@@ -597,8 +637,8 @@ async function updateContextMenu() {
               chrome.windows.create({
                 url: chrome.runtime.getURL(popupUrl),
                 type: windowType as chrome.windows.createTypeEnum,
-                height: 400,
-                width: 320,
+                height: 480,
+                width: 360,
               });
 
               // https://stackoverflow.com/a/56483156
