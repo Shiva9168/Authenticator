@@ -82,7 +82,7 @@ if (platform === "prod") {
 } else if (platform === "test") {
   run(`${bin("webpack")} --config webpack.dev.js`);
   run(
-    `${bin("tsc")} --target ES2015 --esModuleInterop --moduleResolution nodenext --module commonjs scripts/test-runner.ts`
+    `${bin("tsc")} --target ES2015 --esModuleInterop --moduleResolution nodenext --module nodenext --skipLibCheck scripts/test-runner.ts`
   );
 } else {
   run(`${bin("webpack")}`);
@@ -93,6 +93,7 @@ fs.copyFileSync(
   path.join(rootDir, "sass/DroidSansMono.woff2"),
   path.join(rootDir, "css/DroidSansMono.woff2")
 );
+copyRecursive(path.join(rootDir, "sass/fonts"), path.join(rootDir, "css/fonts"));
 fs.copyFileSync(
   path.join(rootDir, "sass/mocha.css"),
   path.join(rootDir, "css/mocha.css")

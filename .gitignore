@@ -5,7 +5,8 @@ chrome*
 firefox*
 edge*
 dist
-.vscode
+.*/
+!.github/
 .atom-build.yml
 scripts/authenticator-build-key.enc
 cert.pfx

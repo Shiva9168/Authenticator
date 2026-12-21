@@ -2,6 +2,7 @@ import { expect } from "chai";
 import sinon from "sinon";
 import { KeyUtilities } from "../../models/key-utilities";
 import { OTPAlgorithm, OTPType } from "../../models/otp";
+import { getNextDefaultIssuer } from "../../utils";
 
 describe("KeyUtilities OTP Generation", () => {
   // RFC 4226 Appendix D test secret: "12345678901234567890" -> Base32: GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ
@@ -58,5 +59,22 @@ describe("KeyUtilities OTP Generation", () => {
       30
     );
     expect(code).to.match(/^\d{8}$/);
+  });
+});
+
+describe("Default Issuer Auto-Numbering", () => {
+  it("increments OTP, OTP1, OTP2 skipping taken names case-insensitively", () => {
+    expect(getNextDefaultIssuer([])).to.equal("OTP");
+    expect(getNextDefaultIssuer([{ issuer: "OTP" }])).to.equal("OTP1");
+    expect(
+      getNextDefaultIssuer([{ issuer: "otp" }, { issuer: "OTP2" }])
+    ).to.equal("OTP1");
+    expect(
+      getNextDefaultIssuer([
+        { issuer: "OTP" },
+        { issuer: "OTP1" },
+        { issuer: "otp2" },
+      ])
+    ).to.equal("OTP3");
   });
 });

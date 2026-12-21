@@ -19,6 +19,12 @@
     "src/models/storage.ts",
     "src/models/backup.ts",
     "src/models/credentials.ts",
+    "src/models/password.ts",
+    "src/store/Accounts.ts",
+    "src/store/CurrentView.ts",
+    "src/store/Style.ts",
+    "src/browser.ts",
+    "src/utils.ts",
     "src/syncTime.ts",
     "src/test/unit/**/*.test.ts"
   ]

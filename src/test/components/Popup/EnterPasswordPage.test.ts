@@ -77,19 +77,21 @@ describe("EnterPasswordPage", () => {
   });
 
   it("should not show incorrect password message", () => {
-    const wrapper = mountPage();
+    const wrapper = mountPage(document.body);
     const errorText = wrapper.find("label.warning");
 
     errorText.isVisible().should.be.false;
+    wrapper.unmount();
   });
 
   context("Incorrect password was entered", () => {
     it("should show incorrect password message", () => {
       useAccountsStore().wrongPassword = true;
-      const wrapper = mountPage();
+      const wrapper = mountPage(document.body);
       const errorText = wrapper.find("label.warning");
 
       errorText.isVisible().should.be.true;
+      wrapper.unmount();
     });
   });
 });

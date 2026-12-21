@@ -58,15 +58,17 @@ async function runTests() {
       target.type() === "service_worker" &&
       target.url().startsWith("chrome-extension://")
   );
-  const extOrigin = new URL(workerTarget.url()).origin;
+  const extOrigin = `chrome-extension://${new URL(workerTarget.url()).host}`;
 
   const mochaPage = await browser.newPage();
-  await mochaPage.goto(`${extOrigin}/view/test.html`);
 
   // by setting this env var, console logging works for both components and testing
   if (process.env.ENABLE_CONSOLE) {
     mochaPage.on("console", consoleMessage => console.log(consoleMessage.text()));
+    mochaPage.on("pageerror", err => console.error("PAGEERROR:", err.message));
   }
+
+  await mochaPage.goto(`${extOrigin}/view/test.html`);
 
   const results: {
     testResults: MochaTestResults;
@@ -80,7 +82,7 @@ async function runTests() {
         });
       });
 
-      if (window.__mocha_test_results__.completed) {
+      if (window.__mocha_test_results__?.completed) {
         resolve({
           testResults: window.__mocha_test_results__,
         });
