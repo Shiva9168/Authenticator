@@ -1,93 +1,163 @@
 <template>
   <a
     role="button"
+    draggable="false"
     data-x-role="entry"
     v-bind:tabindex="tabindex"
     v-bind:class="{
       entry: true,
       pinnedEntry: entry.pinned,
       'no-copy': noCopy(entry.code),
+      'just-copied': justCopied,
+      'is-filtered': filtered,
+      'is-not-searched': notSearched,
     }"
     v-on:click="copyCode(entry)"
     v-on:keydown.enter="copyCode(entry)"
   >
-    <div
-      class="deleteAction"
-      aria-label="Delete"
-      v-on:click="removeEntry(entry)"
-    >
-      <IconMinusCircle />
+    <div class="entry-left">
+      <div
+        class="entry-avatar"
+        :class="{ monochrome: avatarStyle === 'monochrome' }"
+        aria-hidden="true"
+        v-bind:style="
+          avatarStyle === 'colored' ? { background: avatarColor } : undefined
+        "
+      >
+        {{ avatarText }}
+      </div>
+      <div class="entry-meta">
+        <div class="issuer">
+          <span :title="displayIssuer">{{ displayIssuer }}</span>
+          <span class="pin-indicator" v-if="entry.pinned" aria-hidden="true">
+            <IconPin />
+          </span>
+        </div>
+        <div class="issuerEdit">
+          <input
+            v-bind:placeholder="i18n.issuer"
+            type="text"
+            v-model="entry.issuer"
+            v-on:change="entry.update()"
+            v-on:click.stop
+          />
+        </div>
+        <div class="issuer account" v-if="entry.account" :title="entry.account">
+          {{ entry.account }}
+        </div>
+        <div class="issuerEdit">
+          <input
+            v-bind:placeholder="i18n.accountName"
+            type="text"
+            v-model="entry.account"
+            v-on:change="entry.update()"
+            v-on:click.stop
+          />
+        </div>
+      </div>
     </div>
-    <div
-      class="sector"
-      v-if="entry.type !== OTPType.hotp && entry.type !== OTPType.hhex"
-      v-show="sectorStart"
-    >
-      <svg viewBox="0 0 16 16">
-        <circle
-          cx="8"
-          cy="8"
-          r="4"
-          v-bind:style="{
-            animationDuration: entry.period + 's',
-            animationDelay: (sectorOffset % entry.period) + 's',
-          }"
-        />
-      </svg>
+
+    <div class="entry-right">
+      <div
+        v-bind:class="{
+          code: true,
+          hotp: entry.type === OTPType.hotp || entry.type === OTPType.hhex,
+          timeout: isExpiring,
+        }"
+      >
+        <span v-if="justCopied" class="copied-pill">{{
+          i18n.copied_inline
+        }}</span>
+        <span v-else-if="style.isEditing || noCopy(entry.code)">{{
+          style.isEditing ? showBulls(entry) : showCode(entry.code)
+        }}</span>
+        <span v-else class="odometer-code" :aria-label="entry.code">
+          <span
+            v-for="item in codeChars"
+            :key="item.index"
+            class="odometer-slot"
+            :class="{ 'odometer-space': item.char === ' ' }"
+          >
+            <span
+              v-if="/^[0-9]$/.test(item.char)"
+              class="odometer-reel"
+              :style="{ transform: `translateY(-${Number(item.char) * 10}%)` }"
+            >
+              <span v-for="d in 10" :key="d - 1" class="odometer-digit">{{
+                d - 1
+              }}</span>
+            </span>
+            <span v-else class="odometer-char">{{ item.char }}</span>
+          </span>
+        </span>
+      </div>
+
+      <div
+        class="sector"
+        v-bind:class="{
+          timeout: isExpiring,
+        }"
+        v-if="entry.type !== OTPType.hotp && entry.type !== OTPType.hhex"
+        v-show="sectorStart"
+      >
+        <svg viewBox="0 0 24 24">
+          <circle class="ring-track" cx="12" cy="12" r="9" />
+          <circle
+            class="ring-progress"
+            cx="12"
+            cy="12"
+            r="9"
+            v-bind:style="{
+              strokeDashoffset: ringDashOffset,
+              transition: ringTransition,
+            }"
+          />
+        </svg>
+      </div>
+      <div
+        v-bind:class="{ counter: true, disabled: style.hotpDisabled }"
+        aria-label="Next code"
+        v-if="entry.type === OTPType.hotp || entry.type === OTPType.hhex"
+        v-on:click.stop="nextCode(entry)"
+      >
+        <IconRedo />
+      </div>
     </div>
-    <div
-      v-bind:class="{ counter: true, disabled: style.hotpDisabled }"
-      aria-label="Next code"
-      v-if="entry.type === OTPType.hotp || entry.type === OTPType.hhex"
-      v-on:click="nextCode(entry)"
-    >
-      <IconRedo />
-    </div>
-    <div class="issuer">
-      {{
-        entry.issuer.split("::")[0] +
-        (theme === "compact" ? ` (${entry.account})` : "")
-      }}
-    </div>
-    <div class="issuerEdit">
-      <input
-        v-bind:placeholder="i18n.issuer"
-        type="text"
-        v-model="entry.issuer"
-        v-on:change="entry.update()"
-      />
-    </div>
-    <div
-      v-bind:class="{
-        code: true,
-        hotp: entry.type === OTPType.hotp || entry.type === OTPType.hhex,
-        timeout: entry.period - (second % entry.period) < 5,
-      }"
-    >
-      {{ style.isEditing ? showBulls(entry) : showCode(entry.code) }}
-    </div>
-    <div class="issuer account">{{ entry.account }}</div>
-    <div class="issuerEdit">
-      <input
-        v-bind:placeholder="i18n.accountName"
-        type="text"
-        v-model="entry.account"
-        v-on:change="entry.update()"
-      />
-    </div>
-    <div
-      class="showqr"
-      aria-label="Show QR code"
-      v-if="shouldShowQrIcon(entry)"
-      v-on:click.stop="showQr(entry)"
-    >
-      <IconQr />
-    </div>
-    <div class="pin" aria-label="Pin" v-on:click.stop="pin(entry)">
-      <IconPin />
-    </div>
-    <div class="movehandle">
-      <IconBars />
+
+    <div class="entry-edit-actions">
+      <button
+        type="button"
+        class="showqr"
+        :aria-label="i18n.show_qr"
+        v-if="shouldShowQrIcon(entry)"
+        v-on:click.stop="showQr(entry)"
+      >
+        <IconQr />
+      </button>
+      <button
+        type="button"
+        class="pin"
+        :aria-label="i18n.pin"
+        v-on:click.stop="pin(entry)"
+      >
+        <IconPin />
+      </button>
+      <button
+        type="button"
+        class="deleteAction"
+        :aria-label="i18n.delete"
+        v-on:click.stop="removeEntry(entry)"
+      >
+        <IconMinusCircle />
+      </button>
+      <button
+        type="button"
+        class="movehandle"
+        :aria-label="i18n.reorder"
+        v-on:click.stop
+      >
+        <IconBars />
+      </button>
     </div>
   </a>
 </template>
@@ -112,7 +182,59 @@ import IconQr from "../../../svg/qrcode.svg";
 import IconBars from "../../../svg/bars.svg";
 import IconPin from "../../../svg/pin.svg";
 
+const AVATAR_PALETTE = [
+  "#2563EB",
+  "#7C3AED",
+  "#DB2777",
+  "#059669",
+  "#B45309",
+  "#0891B2",
+  "#4F46E5",
+  "#DC2626",
+];
+
 export default defineComponent({
+  data() {
+    const period = Math.max(1, this.entry.period || 30);
+    const nowSec = Date.now() / 1000 + (Number(UserSettings.items.offset) || 0);
+    const initialFraction = (((nowSec % period) + period) % period) / period;
+    return {
+      justCopied: false,
+      copiedTimer: null as ReturnType<typeof setTimeout> | null,
+      ringSnapZero: false,
+      ringIsInitialTick: true,
+      ringInitialOffset: (initialFraction * 56.55).toFixed(2) as string | null,
+      ringInitialDuration: Math.max(
+        0.05,
+        (1000 - (Date.now() % 1000)) / 1000
+      ).toFixed(2),
+    };
+  },
+  watch: {
+    second(newVal: number) {
+      const period = Math.max(1, this.entry.period || 30);
+      const elapsed = ((newVal % period) + period) % period;
+      this.ringInitialOffset = null;
+      this.ringIsInitialTick = false;
+      if (elapsed === 0) {
+        this.ringSnapZero = true;
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            this.ringSnapZero = false;
+          });
+        });
+      }
+    },
+  },
+  mounted() {
+    if (this.ringInitialOffset !== null) {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          this.ringInitialOffset = null;
+        });
+      });
+    }
+  },
   computed: {
     ...mapState(useAccountsStore, [
       "OTPType",
@@ -122,7 +244,60 @@ export default defineComponent({
       "encryption",
     ]),
     ...mapState(useStyleStore, ["style"]),
+    ...mapState(useMenuStore, ["avatarStyle"]),
     ...mapState(useMenuStore, ["theme"]),
+    isExpiring(): boolean {
+      const period = Math.max(1, this.entry.period || 30);
+      const elapsed = ((this.second % period) + period) % period;
+      return period - elapsed <= 5;
+    },
+    ringDashOffset(): string {
+      if (this.ringSnapZero) {
+        return "0.00";
+      }
+      if (this.ringInitialOffset !== null) {
+        return this.ringInitialOffset;
+      }
+      const period = Math.max(1, this.entry.period || 30);
+      const elapsed = ((this.second % period) + period) % period;
+      return (((elapsed + 1) / period) * 56.55).toFixed(2);
+    },
+    ringTransition(): string {
+      if (this.ringSnapZero || this.ringInitialOffset !== null) {
+        return "none";
+      }
+      if (this.ringIsInitialTick) {
+        return `stroke-dashoffset ${this.ringInitialDuration}s linear`;
+      }
+      return "stroke-dashoffset 0.98s linear";
+    },
+    displayIssuer(): string {
+      const clean = this.entry.issuer.split("::")[0].trim();
+      return clean || this.entry.account || "OTP";
+    },
+    avatarText(): string {
+      const source = this.displayIssuer.replace(/[^a-zA-Z0-9\s]/g, "").trim();
+      if (!source) {
+        return "#";
+      }
+      const parts = source.split(/\s+/);
+      if (parts.length >= 2) {
+        return (parts[0][0] + parts[1][0]).toUpperCase();
+      }
+      return source.slice(0, 2).toUpperCase();
+    },
+    avatarColor(): string {
+      let hash = 0;
+      const key = this.displayIssuer.toLowerCase();
+      for (let i = 0; i < key.length; i++) {
+        hash = key.charCodeAt(i) + ((hash << 5) - hash);
+      }
+      return AVATAR_PALETTE[Math.abs(hash) % AVATAR_PALETTE.length];
+    },
+    codeChars(): Array<{ index: number; char: string }> {
+      const formatted = this.formatCode(this.showCode(this.entry.code));
+      return formatted.split("").map((char, index) => ({ index, char }));
+    },
   },
   props: {
     entry: {
@@ -130,6 +305,8 @@ export default defineComponent({
       required: true,
     },
     tabindex: Number,
+    filtered: Boolean,
+    notSearched: Boolean,
   },
   methods: {
     noCopy(code: string) {
@@ -157,6 +334,15 @@ export default defineComponent({
       } else {
         return code;
       }
+    },
+    formatCode(code: string): string {
+      if (/^\d{6}$/.test(code)) {
+        return `${code.slice(0, 3)} ${code.slice(3)}`;
+      }
+      if (/^\d{8}$/.test(code)) {
+        return `${code.slice(0, 4)} ${code.slice(4)}`;
+      }
+      return code;
     },
     showBulls(entry: OTPEntry) {
       if (entry.code === CodeState.Encrypted) {
@@ -262,6 +448,14 @@ export default defineComponent({
               lastActiveElement.focus();
             }
 
+            this.justCopied = true;
+            if (this.copiedTimer) {
+              clearTimeout(this.copiedTimer);
+            }
+            this.copiedTimer = setTimeout(() => {
+              this.justCopied = false;
+            }, 1200);
+
             notificationStore.ephermalMessage(this.i18n.copied);
 
             const clearDelay = Number(
@@ -303,7 +497,6 @@ export default defineComponent({
   },
 });
 
-// TODO: move most of this to a models file and reuse for backup stuff
 function getQrUrl(entry: OTPEntry) {
   const label = entry.issuer
     ? entry.issuer + ":" + entry.account
@@ -341,7 +534,7 @@ function getQrUrl(entry: OTPEntry) {
 }
 
 async function insertContentScript() {
-  let tab = await getCurrentTab();
+  const tab = await getCurrentTab();
   if (okToInjectContentScript(tab)) {
     await chrome.scripting.executeScript({
       target: { tabId: tab.id },

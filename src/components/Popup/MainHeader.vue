@@ -1,105 +1,72 @@
 <template>
-  <div class="header">
-    <span v-on:dblclick="popOut()">{{ i18n.extName }}</span>
-    <div v-show="!isPopup()">
-      <div
-        class="icon"
-        id="i-menu"
-        role="button"
-        tabindex="0"
-        v-bind:title="i18n.settings"
-        v-bind:aria-label="i18n.settings"
-        v-on:click="showMenu()"
-        v-on:keydown.enter="showMenu()"
-        v-show="!style.isEditing"
-      >
-        <IconCog />
-      </div>
-      <div
-        class="icon"
-        id="i-plus"
-        role="button"
-        tabindex="0"
-        v-bind:title="i18n.add_code"
-        v-bind:aria-label="i18n.add_code"
-        v-on:click="showInfo('AddMethodPage')"
-        v-on:keydown.enter="showInfo('AddMethodPage')"
-        v-show="style.isEditing"
-      >
-        <IconPlus />
-      </div>
-      <div
-        class="icon"
-        id="i-lock"
-        role="button"
-        tabindex="0"
-        v-bind:title="i18n.lock"
-        v-bind:aria-label="i18n.lock"
-        v-on:click="lock()"
-        v-on:keydown.enter="lock()"
-        v-show="!style.isEditing && !!defaultEncryption"
-      >
-        <IconLock />
-      </div>
-      <div
+  <header class="header">
+    <div class="header-title" v-on:dblclick="popOut()">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <span>{{ headerTitle }}</span>
+    </div>
+    <div class="header-actions" v-show="!isPopup()">
+      <button
+        type="button"
         class="icon"
         id="i-sync"
-        role="button"
-        tabindex="0"
         v-bind:title="i18n.backup"
         v-bind:aria-label="i18n.backup"
-        v-bind:style="{
-          left: !!defaultEncryption ? '70px' : '45px',
-        }"
-        v-on:click="showInfo('BackupPage')"
-        v-on:keydown.enter="showInfo('BackupPage')"
+        v-on:click="openBackupTab()"
         v-show="
-          (dropboxToken || driveToken || oneDriveToken) && !style.isEditing
+          (dropboxToken || driveToken || oneDriveToken) &&
+          !style.isEditing &&
+          activeTab === 'vault'
         "
       >
         <IconSync />
-      </div>
-      <div
+      </button>
+      <button
+        type="button"
+        class="icon"
+        id="i-lock"
+        v-bind:title="i18n.lock"
+        v-bind:aria-label="i18n.lock"
+        v-on:click="lock()"
+        v-show="!style.isEditing && !!defaultEncryption"
+      >
+        <IconLock />
+      </button>
+      <button
+        type="button"
         class="icon"
         id="i-qr"
-        role="button"
-        tabindex="0"
         v-bind:title="i18n.add_qr"
         v-bind:aria-label="i18n.add_qr"
-        v-show="!style.isEditing"
+        v-show="!style.isEditing && activeTab === 'vault'"
         v-on:click="beginCapture()"
-        v-on:keydown.enter="beginCapture()"
       >
         <IconScan />
-      </div>
-      <div
+      </button>
+      <button
+        type="button"
+        class="icon accent-pill"
+        id="i-plus"
+        v-bind:title="i18n.add_code"
+        v-bind:aria-label="i18n.add_code"
+        v-on:click="showInfo('AddMethodPage', $event)"
+        v-show="activeTab === 'vault'"
+      >
+        <IconPlus />
+      </button>
+      <button
+        type="button"
         class="icon"
         id="i-edit"
-        role="button"
-        tabindex="0"
         v-bind:title="i18n.edit"
         v-bind:aria-label="i18n.edit"
-        v-if="!style.isEditing"
+        v-show="activeTab === 'vault'"
         v-on:click="editEntry()"
-        v-on:keydown.enter="editEntry()"
       >
-        <IconPencil />
-      </div>
-      <div
-        class="icon"
-        id="i-edit"
-        role="button"
-        tabindex="0"
-        v-bind:title="i18n.edit"
-        v-bind:aria-label="i18n.edit"
-        v-else
-        v-on:click="editEntry()"
-        v-on:keydown.enter="editEntry()"
-      >
-        <IconCheck />
-      </div>
+        <IconCheck v-if="style.isEditing" />
+        <IconPencil v-else />
+      </button>
     </div>
-  </div>
+  </header>
 </template>
 <script lang="ts">
 import { defineComponent } from "vue";
@@ -113,7 +80,6 @@ import { useCurrentViewStore } from "../../store/CurrentView";
 import { useNotificationStore } from "../../store/Notification";
 
 // Icons
-import IconCog from "../../../svg/cog.svg";
 import IconLock from "../../../svg/lock.svg";
 import IconSync from "../../../svg/sync.svg";
 import IconScan from "../../../svg/scan.svg";
@@ -131,8 +97,21 @@ export default defineComponent({
       "dropboxToken",
       "oneDriveToken",
     ]),
+    ...mapState(useCurrentViewStore, ["activeTab"]),
+    headerTitle(): string {
+      if (this.activeTab === "backup") {
+        return this.i18n.backup;
+      }
+      if (this.activeTab === "settings") {
+        return this.i18n.settings;
+      }
+      return this.i18n.extName;
+    },
   },
   methods: {
+    openBackupTab() {
+      useCurrentViewStore().setTab("backup");
+    },
     isPopup() {
       const params = new URLSearchParams(document.location.search.substring(1));
       return params.get("popup");
@@ -155,7 +134,7 @@ export default defineComponent({
     showMenu() {
       useStyleStore().showMenu();
     },
-    showInfo(page: string) {
+    showInfo(page: string, event?: MouseEvent) {
       const menuStore = useMenuStore();
       const accountsStore = useAccountsStore();
       if (page === "AddMethodPage") {
@@ -163,7 +142,7 @@ export default defineComponent({
           page = "SetPasswordPage";
         }
       }
-      useStyleStore().showInfo();
+      useStyleStore().showInfo(false, event);
       useCurrentViewStore().changeView(page);
     },
     editEntry() {
@@ -192,7 +171,23 @@ export default defineComponent({
 
       const tab = await getCurrentTab();
       // Insert content script
-      if (okToInjectContentScript(tab)) {
+      if (!okToInjectContentScript(tab)) {
+        notificationStore.alert(
+          this.i18n.capture_unsupported_url || this.i18n.capture_failed
+        );
+        return;
+      }
+
+      if (tab.url?.startsWith("file:")) {
+        if (
+          await notificationStore.confirm(this.i18n.capture_local_file_failed)
+        ) {
+          window.open("import.html?QrImport", "_blank");
+          return;
+        }
+      }
+
+      try {
         await chrome.scripting.executeScript({
           target: { tabId: tab.id },
           files: ["/dist/content.js"],
@@ -202,15 +197,6 @@ export default defineComponent({
           files: ["/css/content.css"],
         });
 
-        if (tab.url?.startsWith("file:")) {
-          if (
-            await notificationStore.confirm(this.i18n.capture_local_file_failed)
-          ) {
-            window.open("import.html?QrImport", "_blank");
-            return;
-          }
-        }
-
         chrome.runtime.sendMessage({ action: "updateContentTab", data: tab });
         chrome.tabs.sendMessage(tab.id, { action: "capture" }, (result) => {
           if (result !== "beginCapture") {
@@ -219,11 +205,14 @@ export default defineComponent({
             window.close();
           }
         });
+      } catch {
+        notificationStore.alert(
+          this.i18n.capture_unsupported_url || this.i18n.capture_failed
+        );
       }
     },
   },
   components: {
-    IconCog,
     IconLock,
     IconSync,
     IconScan,

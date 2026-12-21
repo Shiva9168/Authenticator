@@ -10,6 +10,7 @@
       class="insight"
       v-for="insight in insights"
       :key="insight.id"
+      v-bind:class="`insight-${insight.level}`"
       v-bind:insight="insight"
       v-bind:level="insight.level"
     />

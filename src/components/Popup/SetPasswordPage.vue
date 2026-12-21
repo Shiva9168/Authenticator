@@ -1,28 +1,49 @@
 <template>
-  <div>
-    <div class="text warning">{{ i18n.security_warning }}</div>
+  <div class="security-card">
+    <a-callout type="warning">{{ i18n.security_warning }}</a-callout>
     <a-text-input
       :label="i18n.current_phrase"
       type="password"
       v-model="currentPhrase"
       v-show="!!defaultEncryption"
     />
-    <a-text-input :label="i18n.phrase" type="password" v-model="phrase" />
+    <a-text-input
+      :label="i18n.phrase"
+      type="password"
+      v-model="phrase"
+      :class="{ badInput: Boolean(passwordPolicyError) }"
+    />
+    <span class="warning" v-show="Boolean(passwordPolicyError)">{{
+      passwordPolicyError
+    }}</span>
     <a-text-input
       :label="i18n.confirm_phrase"
       type="password"
       v-model="confirm"
+      :class="{ badInput: Boolean(confirmMismatchError) }"
       @enter="changePassphrase()"
     />
+    <span class="warning" v-show="Boolean(confirmMismatchError)">{{
+      confirmMismatchError
+    }}</span>
     <div v-show="!enforcePassword">
-      <a-button id="security-save" @click="changePassphrase()">
+      <a-button
+        id="security-save"
+        class="button-primary"
+        @click="changePassphrase()"
+      >
         {{ i18n.ok }}
       </a-button>
       <a-button id="security-remove" @click="removePassphrase()">
         {{ i18n.remove }}
       </a-button>
     </div>
-    <a-button type="small" v-show="enforcePassword" @click="changePassphrase()">
+    <a-button
+      type="small"
+      class="button-primary"
+      v-show="enforcePassword"
+      @click="changePassphrase()"
+    >
       {{ i18n.ok }}
     </a-button>
   </div>
@@ -70,6 +91,26 @@ export default defineComponent({
     defaultEncryption: function (): string | undefined {
       return useAccountsStore().defaultEncryption;
     },
+    passwordPolicyError(): string {
+      if (!this.phrase || !this.passwordPolicy) {
+        return "";
+      }
+      if (!this.passwordPolicy.test(this.phrase)) {
+        return (
+          this.passwordPolicyHint || this.i18n.password_policy_default_hint
+        );
+      }
+      return "";
+    },
+    confirmMismatchError(): string {
+      if (!this.confirm) {
+        return "";
+      }
+      if (this.phrase !== this.confirm) {
+        return this.i18n.phrase_not_match;
+      }
+      return "";
+    },
   },
   methods: {
     async removePassphrase() {
@@ -83,14 +124,14 @@ export default defineComponent({
           this.currentPhrase
         );
         if (!isCorrectPassword) {
-          notificationStore.alert(this.i18n.phrase_not_match);
+          notificationStore.ephermalMessage(this.i18n.phrase_not_match);
           currentViewStore.changeView("SetPasswordPage");
           return;
         }
       }
 
       await useAccountsStore().changePassphrase("");
-      notificationStore.alert(this.i18n.updateSuccess);
+      notificationStore.ephermalMessage(this.i18n.updateSuccess);
       useStyleStore().hideInfo();
       return;
     },
@@ -105,12 +146,12 @@ export default defineComponent({
       if (this.passwordPolicy && !this.passwordPolicy.test(this.phrase)) {
         const hint =
           this.passwordPolicyHint || this.i18n.password_policy_default_hint;
-        notificationStore.alert(hint);
+        notificationStore.ephermalMessage(hint);
         return;
       }
 
       if (this.phrase !== this.confirm) {
-        notificationStore.alert(this.i18n.phrase_not_match);
+        notificationStore.ephermalMessage(this.i18n.phrase_not_match);
         return;
       }
 
@@ -122,14 +163,14 @@ export default defineComponent({
           this.currentPhrase
         );
         if (!isCorrectPassword) {
-          notificationStore.alert(this.i18n.phrase_wrong);
+          notificationStore.ephermalMessage(this.i18n.phrase_wrong);
           currentViewStore.changeView("SetPasswordPage");
           return;
         }
       }
 
       await useAccountsStore().changePassphrase(this.phrase);
-      notificationStore.alert(this.i18n.updateSuccess);
+      notificationStore.ephermalMessage(this.i18n.updateSuccess);
       useStyleStore().hideInfo();
       return;
     },

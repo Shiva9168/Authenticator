@@ -1,70 +1,100 @@
 <template>
   <div>
-    <!-- File Backup -->
-    <div v-show="!exportDisabled">
-      <div class="text warning" v-if="!defaultEncryption">
-        {{ i18n.export_info }}
+    <!-- File Backup & Import -->
+    <div class="section-card">
+      <div class="section-title">{{ i18n.file_backup_import }}</div>
+      <div v-show="!exportDisabled">
+        <a-callout type="warning" v-if="!defaultEncryption">
+          {{ i18n.export_info }}
+        </a-callout>
+        <div class="section-desc">
+          {{ i18n.backup_file_info }}
+        </div>
+        <a-callout type="warning" v-if="unsupportedAccounts">
+          {{ i18n.otp_unsupported_warn }}
+        </a-callout>
+        <a-callout type="warning" v-if="currentlyEncrypted">
+          {{ i18n.phrase_incorrect_export }}
+        </a-callout>
+        <a-button-link
+          download="authenticator.txt"
+          :href="exportOneLineOtpAuthFile"
+          v-if="!unsupportedAccounts && isDataLinkSupported"
+          >{{ i18n.download_backup }}</a-button-link
+        >
+        <button
+          type="button"
+          v-on:click="downloadBackUpOneLineOtpAuthFile()"
+          v-if="!unsupportedAccounts && !isDataLinkSupported"
+          class="button"
+        >
+          {{ i18n.download_backup }}
+        </button>
+        <a-button-link
+          download="authenticator.json"
+          :href="exportFile"
+          v-if="unsupportedAccounts && isDataLinkSupported"
+          >{{ i18n.download_backup }}</a-button-link
+        >
+        <button
+          type="button"
+          v-on:click="downloadBackUpExportFile()"
+          v-if="unsupportedAccounts && !isDataLinkSupported"
+          class="button"
+        >
+          {{ i18n.download_backup }}
+        </button>
+        <a-button-link
+          download="authenticator.json"
+          :href="exportEncryptedFile"
+          v-if="!!defaultEncryption && isDataLinkSupported"
+          >{{ i18n.download_enc_backup }}</a-button-link
+        >
+        <button
+          type="button"
+          v-on:click="downloadBackUpExportEncryptedFile()"
+          v-if="!!defaultEncryption && !isDataLinkSupported"
+          class="button"
+        >
+          {{ i18n.download_enc_backup }}
+        </button>
       </div>
-      <div class="text">
-        {{ i18n.backup_file_info }}
-      </div>
-      <div class="text warning" v-if="unsupportedAccounts">
-        {{ i18n.otp_unsupported_warn }}
-      </div>
-      <div class="text warning" v-if="currentlyEncrypted">
-        {{ i18n.phrase_incorrect_export }}
-      </div>
-      <a-button-link
-        download="authenticator.txt"
-        :href="exportOneLineOtpAuthFile"
-        v-if="!unsupportedAccounts && isDataLinkSupported"
-        >{{ i18n.download_backup }}</a-button-link
-      >
-      <button
-        v-on:click="downloadBackUpOneLineOtpAuthFile()"
-        v-if="!unsupportedAccounts && !isDataLinkSupported"
-        class="button"
-      >
-        {{ i18n.download_backup }}
-      </button>
-      <a-button-link
-        download="authenticator.json"
-        :href="exportFile"
-        v-if="unsupportedAccounts && isDataLinkSupported"
-        >{{ i18n.download_backup }}</a-button-link
-      >
-      <button
-        v-on:click="downloadBackUpExportFile()"
-        v-if="unsupportedAccounts && !isDataLinkSupported"
-        class="button"
-      >
-        {{ i18n.download_backup }}
-      </button>
-      <a-button-link
-        download="authenticator.json"
-        :href="exportEncryptedFile"
-        v-if="!!defaultEncryption && isDataLinkSupported"
-        >{{ i18n.download_enc_backup }}</a-button-link
-      >
-      <button
-        v-on:click="downloadBackUpExportEncryptedFile()"
-        v-if="!!defaultEncryption && !isDataLinkSupported"
-        class="button"
-      >
-        {{ i18n.download_enc_backup }}
-      </button>
+      <a-button-link href="import.html">{{ i18n.import_backup }}</a-button-link>
     </div>
-    <a-button-link href="import.html">{{ i18n.import_backup }}</a-button-link>
-    <br />
+
     <!-- 3rd Party Backup Services -->
-    <div v-show="!backupDisabled && isBackupServiceSupported">
-      <div class="text">
+    <div
+      class="section-card"
+      v-show="!backupDisabled && isBackupServiceSupported"
+    >
+      <div class="section-title">{{ i18n.cloud_sync }}</div>
+      <div class="section-desc">
         {{ i18n.storage_sync_info }}
       </div>
-      <p></p>
-      <a-button @click="showInfo('DrivePage')"> Google Drive </a-button>
-      <a-button @click="showInfo('OneDrivePage')"> OneDrive </a-button>
-      <a-button @click="showInfo('DropboxPage')"> Dropbox </a-button>
+      <a-button @click="showInfo('DrivePage')">
+        <span class="cloud-row">
+          <span class="cloud-name">Google Drive</span>
+          <span class="status-pill" :class="{ connected: driveConnected }">
+            {{ driveConnected ? i18n.connected : i18n.not_connected }}
+          </span>
+        </span>
+      </a-button>
+      <a-button @click="showInfo('OneDrivePage')">
+        <span class="cloud-row">
+          <span class="cloud-name">OneDrive</span>
+          <span class="status-pill" :class="{ connected: oneDriveConnected }">
+            {{ oneDriveConnected ? i18n.connected : i18n.not_connected }}
+          </span>
+        </span>
+      </a-button>
+      <a-button @click="showInfo('DropboxPage')">
+        <span class="cloud-row">
+          <span class="cloud-name">Dropbox</span>
+          <span class="status-pill" :class="{ connected: dropboxConnected }">
+            {{ dropboxConnected ? i18n.connected : i18n.not_connected }}
+          </span>
+        </span>
+      </a-button>
     </div>
   </div>
 </template>
@@ -75,6 +105,7 @@ import { useAccountsStore } from "../../store/Accounts";
 import { useMenuStore } from "../../store/Menu";
 import { useStyleStore } from "../../store/Style";
 import { useCurrentViewStore } from "../../store/CurrentView";
+import { useBackupStore } from "../../store/Backup";
 
 export default defineComponent({
   data: function () {
@@ -112,6 +143,15 @@ export default defineComponent({
     },
     isBackupServiceSupported: function () {
       return !isSafari;
+    },
+    driveConnected(): boolean {
+      return useBackupStore().driveToken;
+    },
+    oneDriveConnected(): boolean {
+      return useBackupStore().oneDriveToken;
+    },
+    dropboxConnected(): boolean {
+      return useBackupStore().dropboxToken;
     },
   },
   methods: {

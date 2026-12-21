@@ -160,3 +160,110 @@ export function okToInjectContentScript(
       tab.url.startsWith("file://"))
   );
 }
+
+export function getNextDefaultIssuer(
+  entries: Array<{ issuer?: string }>,
+  base = "OTP"
+): string {
+  const taken = new Set(
+    entries.map((e) => (e.issuer || "").trim().toLowerCase()).filter(Boolean)
+  );
+  if (!taken.has(base.toLowerCase())) {
+    return base;
+  }
+  let n = 1;
+  while (taken.has(`${base}${n}`.toLowerCase())) {
+    n++;
+  }
+  return `${base}${n}`;
+}
+
+/**
+ * Adds a subtle rubber-band overscroll bounce on wheel at scroll boundaries
+ * by translating the inner content element so the scroll container clip stays fixed.
+ */
+export function attachElasticScroll(el: HTMLElement): () => void {
+  let offset = 0;
+  let resetTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const getTarget = (): HTMLElement | null => {
+    const marked = Array.from(
+      el.querySelectorAll<HTMLElement>("[data-elastic-target]")
+    ).find((node) => node.offsetParent !== null);
+    if (marked) {
+      return marked;
+    }
+    const children = Array.from(el.children) as HTMLElement[];
+    return (
+      children.find((child) => child.offsetParent !== null) ||
+      (el.firstElementChild as HTMLElement | null)
+    );
+  };
+
+  const springBack = () => {
+    const target = getTarget();
+    offset = 0;
+    if (!target) {
+      return;
+    }
+    const cleanup = () => {
+      target.style.transition = "";
+      target.removeEventListener("transitionend", cleanup);
+    };
+    target.addEventListener("transitionend", cleanup);
+    target.style.transition = "transform 280ms cubic-bezier(0.22, 1, 0.36, 1)";
+    target.style.transform = "";
+  };
+
+  const onWheel = (e: WheelEvent) => {
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+
+    if (el.scrollHeight <= el.clientHeight + 1) {
+      if (offset !== 0) {
+        springBack();
+      }
+      return;
+    }
+
+    const target = getTarget();
+    if (!target || Math.abs(e.deltaY) < 1) {
+      return;
+    }
+
+    const atTop = el.scrollTop <= 0 && e.deltaY < 0;
+    const atBottom =
+      el.scrollTop + el.clientHeight >= el.scrollHeight - 1 && e.deltaY > 0;
+
+    if (!atTop && !atBottom) {
+      if (offset !== 0) {
+        springBack();
+      }
+      return;
+    }
+
+    const resistance = 1 - Math.min(0.85, Math.abs(offset) / 32);
+    const delta = e.deltaY * 0.18 * resistance;
+    offset = Math.max(-24, Math.min(24, offset + delta));
+    target.style.transition = "none";
+    target.style.transform = `translate3d(0, ${-offset.toFixed(1)}px, 0)`;
+
+    if (resetTimer) {
+      clearTimeout(resetTimer);
+    }
+    resetTimer = setTimeout(springBack, 90);
+  };
+
+  el.addEventListener("wheel", onWheel, { passive: true });
+  return () => {
+    el.removeEventListener("wheel", onWheel);
+    if (resetTimer) {
+      clearTimeout(resetTimer);
+    }
+    springBack();
+  };
+}

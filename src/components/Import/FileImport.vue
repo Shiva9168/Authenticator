@@ -17,6 +17,22 @@
       />
       <a-button @click="readFilePassphrase = true">{{ i18n.ok }}</a-button>
     </div>
+    <div
+      v-if="statusMessage"
+      class="import-status"
+      :class="statusType"
+      role="status"
+    >
+      <span>{{ statusMessage }}</span>
+      <button
+        v-if="canClose"
+        type="button"
+        class="import-status-close"
+        @click="closeTab()"
+      >
+        {{ i18n.close }}
+      </button>
+    </div>
   </div>
 </template>
 <script lang="ts">
@@ -24,6 +40,7 @@ import { defineComponent } from "vue";
 import {
   decryptBackupData,
   getEntryDataFromOTPAuthPerLine,
+  normalizeImportKeys,
 } from "../../import";
 import { EntryStorage } from "../../models/storage";
 import { Encryption } from "../../models/encryption";
@@ -34,10 +51,27 @@ export default defineComponent({
       getFilePassphrase: false,
       readFilePassphrase: false,
       importFilePassphrase: "",
+      statusMessage: "",
+      statusType: "success" as "success" | "warning" | "danger",
+      canClose: false,
     };
   },
   methods: {
+    closeTab() {
+      window.close();
+    },
+    setStatus(
+      message: string,
+      type: "success" | "warning" | "danger",
+      canClose = false
+    ) {
+      this.statusMessage = message;
+      this.statusType = type;
+      this.canClose = canClose;
+    },
     importFile(event: Event, closeWindow: Boolean) {
+      this.statusMessage = "";
+      this.canClose = false;
       const target = event.target as HTMLInputElement;
       if (!target || !target.files) {
         return;
@@ -73,22 +107,15 @@ export default defineComponent({
             succeededCount = result.succeededCount;
           }
 
-          let key: { enc: string } | null = null;
-
-          if (importData.hasOwnProperty("key")) {
-            if (importData.key) {
-              key = importData.key;
-            }
-            delete importData.key;
-          } else if (importData.enc && importData.hash) {
-            key = { enc: importData.enc };
-            delete importData.hash;
-            delete importData.enc;
-          }
+          normalizeImportKeys(importData);
 
           for (const hash in importData) {
             const possibleEntry = importData[hash];
-            if (possibleEntry.dataType === "Key") {
+            if (
+              !possibleEntry ||
+              typeof possibleEntry !== "object" ||
+              possibleEntry.dataType === "Key"
+            ) {
               // don't try to import keys as an OTPEntry
               continue;
             }
@@ -99,12 +126,10 @@ export default defineComponent({
                   | string
                   | null = await this.getOldPassphrase();
 
-                if (!key) {
-                  decryptedFileData = await decryptBackupData(
-                    importData,
-                    oldPassphrase
-                  );
-                }
+                decryptedFileData = await decryptBackupData(
+                  importData,
+                  oldPassphrase
+                );
 
                 break;
               } catch {
@@ -120,28 +145,29 @@ export default defineComponent({
               decryptedFileData
             );
             if (failedCount === 0) {
-              alert(this.i18n.updateSuccess);
+              this.setStatus(
+                this.i18n.updateSuccess,
+                "success",
+                Boolean(closeWindow)
+              );
             } else if (succeededCount) {
-              alert(this.i18n.migration_partly_fail);
+              this.setStatus(
+                this.i18n.migration_partly_fail,
+                "warning",
+                Boolean(closeWindow)
+              );
             } else {
-              alert(this.i18n.migration_fail);
-            }
-
-            if (closeWindow) {
-              window.close();
+              this.setStatus(this.i18n.migration_fail, "danger", false);
             }
           } else {
-            alert(this.i18n.migration_fail);
+            this.setStatus(this.i18n.migration_fail, "danger", false);
             this.getFilePassphrase = false;
             this.importFilePassphrase = "";
           }
         };
         reader.readAsText(target.files[0], "utf8");
       } else {
-        alert(this.i18n.migration_fail);
-        if (closeWindow) {
-          window.close();
-        }
+        this.setStatus(this.i18n.migration_fail, "danger", false);
       }
       return;
     },

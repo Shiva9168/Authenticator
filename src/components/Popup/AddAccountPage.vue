@@ -7,7 +7,10 @@
     <a-text-input
       :label="i18n.secret"
       v-model="newAccount.secret"
+      :class="{ badInput: Boolean(secretError) }"
+      @input="secretTouched = true"
     ></a-text-input>
+    <span class="warning" v-show="Boolean(secretError)">{{ secretError }}</span>
     <details>
       <summary>{{ i18n.advanced }}</summary>
       <a-text-input
@@ -50,9 +53,11 @@ import { OTPType, OTPEntry, OTPAlgorithm } from "../../models/otp";
 import { useAccountsStore } from "../../store/Accounts";
 import { useNotificationStore } from "../../store/Notification";
 import { useStyleStore } from "../../store/Style";
+import { getNextDefaultIssuer } from "../../utils";
 
 export default defineComponent({
   data: function (): {
+    secretTouched: boolean;
     newAccount: {
       issuer: string;
       account: string;
@@ -64,6 +69,7 @@ export default defineComponent({
     };
   } {
     return {
+      secretTouched: false,
       newAccount: {
         issuer: "",
         account: "",
@@ -77,6 +83,19 @@ export default defineComponent({
   },
   computed: {
     ...mapState(useAccountsStore, ["OTPType", "OTPAlgorithm"]),
+    secretError(): string {
+      if (!this.secretTouched) {
+        return "";
+      }
+      const clean = this.newAccount.secret.replace(/ /g, "");
+      if (!clean || clean.length < 16) {
+        return this.i18n.errorsecret;
+      }
+      if (!/^[a-z2-7]+=*$/i.test(clean) && !/^[0-9a-f]+$/i.test(clean)) {
+        return this.i18n.errorsecret;
+      }
+      return "";
+    },
   },
   methods: {
     async addNewAccount() {
@@ -84,10 +103,11 @@ export default defineComponent({
       const notificationStore = useNotificationStore();
       const styleStore = useStyleStore();
 
+      this.secretTouched = true;
       this.newAccount.secret = this.newAccount.secret.replace(/ /g, "");
 
       if (this.newAccount.secret.length < 16) {
-        notificationStore.alert(this.i18n.errorsecret);
+        notificationStore.ephermalMessage(this.i18n.errorsecret);
         return;
       }
 
@@ -95,7 +115,7 @@ export default defineComponent({
         !/^[a-z2-7]+=*$/i.test(this.newAccount.secret) &&
         !/^[0-9a-f]+$/i.test(this.newAccount.secret)
       ) {
-        notificationStore.alert(this.i18n.errorsecret);
+        notificationStore.ephermalMessage(this.i18n.errorsecret);
         return;
       }
       let type: OTPType;
@@ -127,11 +147,15 @@ export default defineComponent({
       const defaultEncryptionKey = accountsStore.defaultEncryption;
       const encryption = accountsStore.encryption.get(defaultEncryptionKey);
 
+      const issuer =
+        this.newAccount.issuer.trim() ||
+        getNextDefaultIssuer(accountsStore.entries);
+
       const entry = new OTPEntry(
         {
           type,
           index: 0,
-          issuer: this.newAccount.issuer,
+          issuer,
           account: this.newAccount.account,
           encrypted: false,
           secret: this.newAccount.secret,
@@ -146,7 +170,9 @@ export default defineComponent({
       await entry.create();
       await accountsStore.addCode(entry);
       styleStore.hideInfo();
-      styleStore.toggleEdit();
+      if (styleStore.style.isEditing) {
+        styleStore.toggleEdit();
+      }
 
       const codes = document.getElementById("codes");
       if (codes) {

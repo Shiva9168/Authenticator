@@ -1,23 +1,23 @@
 <template>
   <div>
-    <a-select-input
-      :label="i18n.theme"
-      v-model="theme"
-      style="margin-left: 10px"
-    >
-      <option value="auto">{{ i18n.theme_system || "System" }}</option>
-      <option value="normal">{{ i18n.theme_light }}</option>
+    <a-select-input :label="i18n.theme" v-model="theme" ref="themeSelect">
       <option value="dark">{{ i18n.theme_dark }}</option>
-      <option value="simple">{{ i18n.theme_simple }}</option>
-      <option value="compact">{{ i18n.theme_compact }}</option>
+      <option value="graphite">{{ i18n.theme_graphite }}</option>
+      <option value="normal">{{ i18n.theme_light }}</option>
+      <option value="auto">{{ i18n.theme_system }}</option>
       <option value="accessibility">{{ i18n.theme_high_contrast }}</option>
-      <option value="flat">{{ i18n.theme_flat }}</option>
     </a-select-input>
-    <a-select-input
-      :label="i18n.scale"
-      v-model="zoom"
-      style="margin-left: 10px"
-    >
+    <a-select-input :label="i18n.avatar_style" v-model="avatarStyle">
+      <option value="monochrome">{{ i18n.avatar_style_monochrome }}</option>
+      <option value="colored">{{ i18n.avatar_style_colored }}</option>
+    </a-select-input>
+    <a-toggle-input :label="i18n.compact_mode" v-model="compactMode" />
+    <a-select-input :label="i18n.popup_width" v-model="popupWidth">
+      <option value="360">{{ i18n.popup_width_compact }}</option>
+      <option value="420">{{ i18n.popup_width_default }}</option>
+      <option value="500">{{ i18n.popup_width_wide }}</option>
+    </a-select-input>
+    <a-select-input :label="i18n.scale" v-model="zoom">
       <option value="125">125%</option>
       <option value="100">100%</option>
       <option value="90">90%</option>
@@ -34,7 +34,7 @@
     <a-toggle-input
       :label="i18n.browser_sync"
       v-model="browserSync"
-      :disabled="storageArea"
+      :disabled="Boolean(storageArea) || isMigrating"
       @change="migrateStorage()"
     />
     <a-toggle-input :label="i18n.smart_filter" v-model="smartFilter" />
@@ -45,25 +45,24 @@
       v-if="isSupported"
     />
     <div class="control-group" v-show="!!defaultEncryption">
-      <label class="combo-label">{{ i18n.autolock }}</label>
-      <input
-        class="input"
-        type="number"
-        min="0"
-        style="width: 70px; text-align: center"
-        v-model="autolock"
-        :disabled="Boolean(enforceAutolock)"
-      />
-      <span class="combo-label" style="margin-left: 0; margin-right: 20px">{{
-        i18n.minutes
-      }}</span>
+      <label class="combo-label" for="pref-autolock">{{ i18n.autolock }}</label>
+      <div class="number-inline">
+        <input
+          id="pref-autolock"
+          class="input"
+          type="number"
+          min="0"
+          v-model="autolock"
+          :disabled="Boolean(enforceAutolock)"
+        />
+        <span class="unit-suffix">{{ i18n.minutes }}</span>
+      </div>
     </div>
     <a-select-input
-      :label="i18n.clipboard_auto_clear || 'Clipboard Auto-Clear'"
+      :label="i18n.clipboard_auto_clear"
       v-model="clipboardClearSeconds"
-      style="margin-left: 10px"
     >
-      <option value="0">{{ i18n.off || "Off" }}</option>
+      <option value="0">{{ i18n.off }}</option>
       <option value="15">15s</option>
       <option value="30">30s</option>
       <option value="60">60s</option>
@@ -78,7 +77,6 @@ import { UserSettings } from "../../models/settings";
 import { useMenuStore } from "../../store/Menu";
 import { useNotificationStore } from "../../store/Notification";
 import { useAccountsStore } from "../../store/Accounts";
-import { useCurrentViewStore } from "../../store/CurrentView";
 
 export default defineComponent({
   computed: {
@@ -88,6 +86,14 @@ export default defineComponent({
       },
       set(zoom: number) {
         useMenuStore().setZoom(zoom);
+      },
+    },
+    popupWidth: {
+      get(): number {
+        return useMenuStore().popupWidth;
+      },
+      set(width: number | string) {
+        useMenuStore().setPopupWidth(Number(width) || 360);
       },
     },
     useAutofill: {
@@ -103,8 +109,13 @@ export default defineComponent({
         return useMenuStore().smartFilter;
       },
       set(smartFilter: boolean) {
+        const prev = useMenuStore().smartFilter;
         useMenuStore().setSmartFilter(smartFilter);
-        useNotificationStore().alert(this.i18n.activate_auto_filter);
+        if (smartFilter) {
+          useNotificationStore().alert(this.i18n.activate_auto_filter, () => {
+            useMenuStore().setSmartFilter(prev);
+          });
+        }
       },
     },
     enableContextMenu: {
@@ -120,7 +131,29 @@ export default defineComponent({
         return useMenuStore().theme;
       },
       set(theme: string) {
-        useMenuStore().setTheme(theme);
+        const el = (this.$refs.themeSelect as { $el?: HTMLElement } | undefined)
+          ?.$el;
+        const rect = el?.getBoundingClientRect();
+        const origin = rect
+          ? { x: rect.left + rect.width * 0.75, y: rect.top + rect.height / 2 }
+          : undefined;
+        useMenuStore().setTheme(theme, origin);
+      },
+    },
+    compactMode: {
+      get(): boolean {
+        return useMenuStore().compactMode;
+      },
+      set(compactMode: boolean) {
+        useMenuStore().setCompactMode(compactMode);
+      },
+    },
+    avatarStyle: {
+      get(): string {
+        return useMenuStore().avatarStyle;
+      },
+      set(style: string) {
+        useMenuStore().setAvatarStyle(style);
       },
     },
     defaultEncryption(): string {
@@ -168,6 +201,7 @@ export default defineComponent({
   data() {
     return {
       newStorageLocation: "",
+      isMigrating: false,
     };
   },
   created() {
@@ -192,18 +226,22 @@ export default defineComponent({
       });
     },
     migrateStorage() {
-      const currentViewStore = useCurrentViewStore();
       const notificationStore = useNotificationStore();
-      currentViewStore.changeView("LoadingPage");
+      this.isMigrating = true;
       useAccountsStore()
         .migrateStorage(this.newStorageLocation)
         .then((m) => {
-          notificationStore.alert(this.i18n[m]);
-          currentViewStore.changeView("PreferencesPage");
+          if (m === "updateSuccess") {
+            notificationStore.ephermalMessage(this.i18n[m]);
+          } else {
+            notificationStore.alert(this.i18n[m]);
+          }
         })
         .catch((r: string) => {
           notificationStore.alert(this.i18n.updateFailure + r);
-          currentViewStore.changeView("PreferencesPage");
+        })
+        .finally(() => {
+          this.isMigrating = false;
         });
     },
     requireContextMenuPermission() {

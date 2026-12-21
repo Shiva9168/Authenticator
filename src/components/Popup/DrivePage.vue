@@ -109,7 +109,7 @@ export default defineComponent({
         ) as Encryption) || new Encryption("", "");
       const response = await drive.upload(encryption);
       if (response === true) {
-        notificationStore.alert(this.i18n.updateSuccess);
+        notificationStore.ephermalMessage(this.i18n.updateSuccess);
       } else if (UserSettings.items.driveRevoked === true) {
         notificationStore.alert(
           chrome.i18n.getMessage("token_revoked", ["Google Drive"])

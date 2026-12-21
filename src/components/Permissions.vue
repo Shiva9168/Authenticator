@@ -1,7 +1,7 @@
 <template>
-  <div id="permissions" class="theme-normal">
-    <h1>Permissions</h1>
-    <div>
+  <div id="permissions">
+    <h1>{{ i18n.permissions }}</h1>
+    <div class="permissions-toggle">
       <input
         type="checkbox"
         id="showRequiredPermission"
@@ -11,17 +11,28 @@
         i18n.permission_show_required_permissions
       }}</label>
     </div>
-    <div v-for="permission in permissions" :key="permission.id">
-      <h2>{{ permission.id }}</h2>
-      <p>{{ permission.description }}</p>
-      <p v-if="!permission.revocable">{{ i18n.permission_required }}</p>
-      <button
-        :disabled="!permission.revocable"
-        v-if="permission.revocable"
-        v-on:click="revoke(permission.id)"
+    <div class="permissions-list">
+      <div
+        class="permission-card"
+        v-for="permission in permissions"
+        :key="permission.id"
       >
-        {{ i18n.permission_revoke }}
-      </button>
+        <div class="permission-header">
+          <h2>{{ permission.id }}</h2>
+          <span v-if="!permission.revocable" class="permission-badge">
+            {{ i18n.permission_required }}
+          </span>
+        </div>
+        <p>{{ permission.description }}</p>
+        <button
+          type="button"
+          :disabled="!permission.revocable"
+          v-if="permission.revocable"
+          v-on:click="revoke(permission.id)"
+        >
+          {{ i18n.permission_revoke }}
+        </button>
+      </div>
     </div>
   </div>
 </template>

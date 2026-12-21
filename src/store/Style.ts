@@ -1,5 +1,8 @@
 import { defineStore } from "pinia";
 
+let notificationTimer: ReturnType<typeof setTimeout> | null = null;
+let notificationFadeTimer: ReturnType<typeof setTimeout> | null = null;
+
 export const useStyleStore = defineStore("style", {
   state: () => ({
     style: {
@@ -15,6 +18,8 @@ export const useStyleStore = defineStore("style", {
       notificationFadein: false,
       notificationFadeout: false,
       hotpDisabled: false,
+      originX: "50%",
+      originY: "50%",
     },
   }),
   getters: {
@@ -35,7 +40,26 @@ export const useStyleStore = defineStore("style", {
         this.style.slideout = false;
       }, 200);
     },
-    showInfo(noAnimate?: boolean) {
+    setInfoOrigin(event?: MouseEvent) {
+      if (event && typeof window !== "undefined") {
+        const target = event.currentTarget as HTMLElement | null;
+        if (target && target.getBoundingClientRect) {
+          const rect = target.getBoundingClientRect();
+          this.style.originX = `${Math.round(rect.left + rect.width / 2)}px`;
+          this.style.originY = `${Math.round(rect.top + rect.height / 2)}px`;
+          return;
+        }
+        if (event.clientX || event.clientY) {
+          this.style.originX = `${event.clientX}px`;
+          this.style.originY = `${event.clientY}px`;
+          return;
+        }
+      }
+      this.style.originX = "50%";
+      this.style.originY = "50%";
+    },
+    showInfo(noAnimate?: boolean, event?: MouseEvent) {
+      this.setInfoOrigin(event);
       if (noAnimate) {
         this.style.show = true;
       } else {
@@ -66,15 +90,21 @@ export const useStyleStore = defineStore("style", {
       }, 200);
     },
     showNotification() {
+      if (notificationTimer) {
+        clearTimeout(notificationTimer);
+      }
+      if (notificationFadeTimer) {
+        clearTimeout(notificationFadeTimer);
+      }
       this.style.notificationFadein = true;
       this.style.notificationFadeout = false;
-      setTimeout(() => {
+      notificationTimer = setTimeout(() => {
         this.style.notificationFadein = false;
         this.style.notificationFadeout = true;
-        setTimeout(() => {
+        notificationFadeTimer = setTimeout(() => {
           this.style.notificationFadeout = false;
-        }, 200);
-      }, 1000);
+        }, 220);
+      }, 2200);
     },
     toggleEdit() {
       this.style.isEditing = !this.style.isEditing;

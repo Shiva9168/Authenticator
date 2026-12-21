@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="import-text-layout">
     <div class="import_code">
       <textarea
         spellcheck="false"
@@ -10,19 +10,32 @@ otpauth://hotp/...
 ..."
       ></textarea>
     </div>
-    <div class="import_encrypted">
-      <input type="checkbox" id="encryptedCode" v-model="importEncrypted" />
-      <label for="encryptedCode">{{ i18n.encrypted }}</label>
+    <div class="import-text-controls">
+      <div class="import_encrypted">
+        <input type="checkbox" id="encryptedCode" v-model="importEncrypted" />
+        <label for="encryptedCode">{{ i18n.encrypted }}</label>
+      </div>
+      <a-text-input
+        :label="i18n.phrase"
+        v-model="importPassphrase"
+        type="password"
+        v-show="importEncrypted"
+      />
+      <a-button @click="importBackupCode()">
+        {{ i18n.import_backup_code }}
+      </a-button>
+      <div
+        v-if="statusMessage"
+        class="import-status"
+        :class="statusType"
+        role="status"
+      >
+        <span>{{ statusMessage }}</span>
+        <button type="button" class="import-status-close" @click="closeTab()">
+          {{ i18n.close }}
+        </button>
+      </div>
     </div>
-    <a-text-input
-      :label="i18n.phrase"
-      v-model="importPassphrase"
-      type="password"
-      v-show="importEncrypted"
-    />
-    <a-button @click="importBackupCode()">
-      {{ i18n.import_backup_code }}
-    </a-button>
   </div>
 </template>
 <script lang="ts">
@@ -30,6 +43,7 @@ import { defineComponent } from "vue";
 import {
   decryptBackupData,
   getEntryDataFromOTPAuthPerLine,
+  normalizeImportKeys,
 } from "../../import";
 import { EntryStorage } from "../../models/storage";
 import { Encryption } from "../../models/encryption";
@@ -40,10 +54,20 @@ export default defineComponent({
       importCode: "",
       importEncrypted: false,
       importPassphrase: "",
+      statusMessage: "",
+      statusType: "success" as "success" | "warning" | "danger",
     };
   },
   methods: {
+    closeTab() {
+      window.close();
+    },
+    setStatus(message: string, type: "success" | "warning" | "danger") {
+      this.statusMessage = message;
+      this.statusType = type;
+    },
     async importBackupCode() {
+      this.statusMessage = "";
       let exportData: {
         // @ts-ignore
         key?: { enc: string; hash: string };
@@ -62,23 +86,17 @@ export default defineComponent({
         succeededCount = result.succeededCount;
       }
 
-      let key: { enc: string; hash: string } | null = null;
-
-      if (exportData.hasOwnProperty("key")) {
-        if (exportData.key) {
-          key = exportData.key;
-        }
-        delete exportData.key;
-      }
+      normalizeImportKeys(exportData);
 
       try {
         const passphrase: string | null =
           this.importEncrypted && this.importPassphrase
             ? this.importPassphrase
             : null;
-        const decryptedbackupData = key
-          ? {}
-          : await decryptBackupData(exportData, passphrase);
+        const decryptedbackupData = await decryptBackupData(
+          exportData,
+          passphrase
+        );
 
         if (Object.keys(decryptedbackupData).length) {
           await EntryStorage.import(
@@ -86,15 +104,14 @@ export default defineComponent({
             decryptedbackupData
           );
           if (failedCount === 0) {
-            alert(this.i18n.updateSuccess);
+            this.setStatus(this.i18n.updateSuccess, "success");
           } else if (succeededCount) {
-            alert(this.i18n.import_backup_qr_partly_failed);
+            this.setStatus(this.i18n.import_backup_qr_partly_failed, "warning");
           } else {
-            alert(this.i18n.updateFailure);
+            this.setStatus(this.i18n.updateFailure, "danger");
           }
-          window.close();
         } else {
-          alert(this.i18n.updateFailure);
+          this.setStatus(this.i18n.updateFailure, "danger");
         }
         return;
       } catch (error) {

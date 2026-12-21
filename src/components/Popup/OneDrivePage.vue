@@ -28,8 +28,8 @@
       </a-button>
       <div class="text" v-show="!backupToken">
         <a
-          v-on:click="openLink('https://otp.ee/onedriveperms')"
-          href="https://otp.ee/onedriveperms"
+          v-on:click="openLink(oneDriveBusinessHelpUrl)"
+          :href="oneDriveBusinessHelpUrl"
           >{{ i18n.onedrive_business_perms }}</a
         >
       </div>
@@ -41,6 +41,7 @@
 </template>
 <script lang="ts">
 import { defineComponent } from "vue";
+import { APP_LINKS } from "../../config/links";
 import { OneDrive } from "../../models/backup";
 import { Encryption } from "../../models/encryption";
 import { UserSettings } from "../../models/settings";
@@ -55,6 +56,7 @@ export default defineComponent({
   data: function () {
     return {
       email: this.i18n.loading,
+      oneDriveBusinessHelpUrl: APP_LINKS.oneDriveBusinessHelp,
     };
   },
   created() {
@@ -112,7 +114,7 @@ export default defineComponent({
         ) as Encryption) || new Encryption("", "");
       const response = await oneDrive.upload(encryption);
       if (response === true) {
-        notificationStore.alert(this.i18n.updateSuccess);
+        notificationStore.ephermalMessage(this.i18n.updateSuccess);
       } else if (UserSettings.items.oneDriveRevoked === true) {
         notificationStore.alert(
           chrome.i18n.getMessage("token_revoked", ["OneDrive"])

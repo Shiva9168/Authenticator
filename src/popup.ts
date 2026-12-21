@@ -8,7 +8,6 @@ import { loadI18nMessages } from "./store/i18n";
 import { useAccountsStore } from "./store/Accounts";
 import { useAdvisorStore } from "./store/Advisor";
 import { useBackupStore } from "./store/Backup";
-import { useCurrentViewStore } from "./store/CurrentView";
 import { useMenuStore } from "./store/Menu";
 import { useNotificationStore } from "./store/Notification";
 import { useStyleStore } from "./store/Style";
@@ -44,7 +43,6 @@ async function init() {
   const accountsStore = useAccountsStore(pinia);
   const advisorStore = useAdvisorStore(pinia);
   const backupStore = useBackupStore(pinia);
-  const currentViewStore = useCurrentViewStore(pinia);
   const menuStore = useMenuStore(pinia);
   const notificationStore = useNotificationStore(pinia);
   const styleStore = useStyleStore(pinia);
@@ -58,23 +56,32 @@ async function init() {
 
   app.mount("#authenticator");
 
-  // Update time based entries' codes
+  // Update time based entries' codes aligned to exact second boundaries
   accountsStore.updateCodes();
-  setInterval(() => {
+  const msToNextSecond = 1000 - (Date.now() % 1000);
+  setTimeout(() => {
     accountsStore.updateCodes();
-  }, 1000);
+    setInterval(() => {
+      accountsStore.updateCodes();
+    }, 1000);
+  }, msToNextSecond);
 
-  // Prompt for password if needed
+  // Load encrypted entries if session key is cached; otherwise Popup.vue renders Lock Screen
   if (accountsStore.shouldShowPassphrase) {
     if (accountsStore.defaultEncryption) {
-      currentViewStore.changeView("LoadingPage");
       await accountsStore.updateEntries();
-    } else {
-      styleStore.showInfo(true);
-      currentViewStore.changeView("EnterPasswordPage");
     }
   } else {
     accountsStore.markInitComplete();
+  }
+
+  // Immediately lock open popup if session passphrase is cleared (e.g. autolock)
+  if (chrome.storage.session?.onChanged) {
+    chrome.storage.session.onChanged.addListener((changes) => {
+      if ("cachedPassphrase" in changes && !changes.cachedPassphrase.newValue) {
+        accountsStore.lockVault();
+      }
+    });
   }
 
   // Auto focus on first entry
@@ -149,8 +156,8 @@ async function init() {
   const query = new URLSearchParams(document.location.search.substring(1));
   if (query.get("popup")) {
     const zoom = Number(UserSettings.items.zoom) / 100 || 1;
-    const correctHeight = 480 * zoom;
-    const correctWidth = 320 * zoom;
+    const correctHeight = 540 * zoom;
+    const correctWidth = 360 * zoom;
     if (
       window.innerHeight !== correctHeight ||
       window.innerWidth !== correctWidth

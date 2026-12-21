@@ -8,20 +8,28 @@ function isCustomEvent(event: Event): event is CustomEvent {
 export const useNotificationStore = defineStore("notification", {
   state: () => ({
     message: [] as string[], // Message content for alert with ok button
+    messageDismissCallbacks: [] as Array<(() => void) | undefined>,
     confirmMessage: "", // Message content for alert with yes / no
     messageIdle: true, // Should show alert box?
     notification: "", // Ephermal message text
   }),
   actions: {
-    alert(message: string) {
+    alert(message: string, onDismiss?: () => void) {
       this.message.unshift(message);
+      this.messageDismissCallbacks.unshift(onDismiss);
     },
     closeAlert() {
       this.messageIdle = false;
       this.message.shift();
+      this.messageDismissCallbacks.shift();
       setTimeout(() => {
         this.messageIdle = true;
       }, 200);
+    },
+    dismissAlert() {
+      const onDismiss = this.messageDismissCallbacks[0];
+      this.closeAlert();
+      onDismiss?.();
     },
     setConfirm(message: string) {
       this.confirmMessage = message;

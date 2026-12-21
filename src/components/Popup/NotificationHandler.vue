@@ -3,14 +3,18 @@
     <!-- MESSAGE -->
     <div class="message-box" v-show="message.length && messageIdle">
       <div>{{ message.length ? message[0] : "" }}</div>
-      <a-button type="small" @click="closeAlert()">{{ i18n.ok }}</a-button>
+      <a-button type="small" class="button-primary" @click="closeAlert()">{{
+        i18n.ok
+      }}</a-button>
     </div>
 
     <!-- CONFIRM -->
     <div class="message-box" v-show="confirmMessage !== ''">
       <div>{{ confirmMessage }}</div>
       <div class="buttons">
-        <a-button type="small" @click="confirmOK()">{{ i18n.yes }}</a-button>
+        <a-button type="small" class="button-primary" @click="confirmOK()">{{
+          i18n.yes
+        }}</a-button>
         <a-button type="small" @click="confirmCancel()">
           {{ i18n.no }}
         </a-button>
@@ -21,6 +25,7 @@
     <div
       id="overlay"
       v-show="(message.length && messageIdle) || confirmMessage !== ''"
+      @click="onOverlayClick()"
     ></div>
   </div>
 </template>
@@ -40,6 +45,15 @@ export default defineComponent({
   methods: {
     closeAlert() {
       useNotificationStore().closeAlert();
+    },
+    onOverlayClick() {
+      if (this.confirmMessage !== "") {
+        this.confirmCancel();
+        return;
+      }
+      if (this.message.length && this.messageIdle) {
+        useNotificationStore().dismissAlert();
+      }
     },
     confirmOK() {
       const confirmEvent = new CustomEvent("confirm", { detail: true });

@@ -4,6 +4,7 @@ import TextInput from "./TextInput.vue";
 import SelectInput from "./SelectInput.vue";
 import ToggleInput from "./ToggleInput.vue";
 import FileInput from "./FileInput.vue";
+import Callout from "./Callout.vue";
 
 export default [
   { name: "a-button", component: ButtonInput },
@@ -12,4 +13,5 @@ export default [
   { name: "a-select-input", component: SelectInput },
   { name: "a-toggle-input", component: ToggleInput },
   { name: "a-file-input", component: FileInput },
+  { name: "a-callout", component: Callout },
 ];

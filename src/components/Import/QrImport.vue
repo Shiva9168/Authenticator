@@ -1,15 +1,33 @@
 <template>
   <div>
-    <p style="margin: 10px 20px 20px 20px">
+    <p class="import-hint">
       {{ i18n.import_backup_qr_in_batches }}
     </p>
-    <a-file-input
-      button-type="file"
-      accept="image/*"
-      @change="importQr($event, true)"
-      multiple="true"
-      :label="i18n.import_backup_qr"
-    />
+    <div class="import-actions-center">
+      <a-file-input
+        button-type="file"
+        accept="image/*"
+        @change="importQr($event, true)"
+        multiple="true"
+        :label="i18n.import_backup_qr"
+      />
+    </div>
+    <div
+      v-if="statusMessage"
+      class="import-status"
+      :class="statusType"
+      role="status"
+    >
+      <span>{{ statusMessage }}</span>
+      <button
+        v-if="canClose"
+        type="button"
+        class="import-status-close"
+        @click="closeTab()"
+      >
+        {{ i18n.close }}
+      </button>
+    </div>
   </div>
 </template>
 <script lang="ts">
@@ -22,8 +40,29 @@ import { EntryStorage } from "../../models/storage";
 import { Encryption } from "../../models/encryption";
 
 export default defineComponent({
+  data() {
+    return {
+      statusMessage: "",
+      statusType: "success" as "success" | "warning" | "danger",
+      canClose: false,
+    };
+  },
   methods: {
+    closeTab() {
+      window.close();
+    },
+    setStatus(
+      message: string,
+      type: "success" | "warning" | "danger",
+      canClose = false
+    ) {
+      this.statusMessage = message;
+      this.statusType = type;
+      this.canClose = canClose;
+    },
     async importQr(event: Event, closeWindow: Boolean) {
+      this.statusMessage = "";
+      this.canClose = false;
       const target = event.target as HTMLInputElement;
       if (!target || !target.files) {
         return;
@@ -62,30 +101,31 @@ export default defineComponent({
           );
 
           if (hasFailedResults) {
-            alert(this.i18n.import_backup_qr_partly_failed);
+            this.setStatus(
+              this.i18n.import_backup_qr_partly_failed,
+              "warning",
+              Boolean(closeWindow)
+            );
           } else if (failedCount && succeededCount) {
-            alert(this.i18n.migration_partly_fail);
+            this.setStatus(
+              this.i18n.migration_partly_fail,
+              "warning",
+              Boolean(closeWindow)
+            );
           } else if (succeededCount) {
-            alert(this.i18n.updateSuccess);
+            this.setStatus(
+              this.i18n.updateSuccess,
+              "success",
+              Boolean(closeWindow)
+            );
           } else {
-            alert(this.i18n.migration_fail);
-          }
-
-          if (closeWindow) {
-            window.close();
+            this.setStatus(this.i18n.migration_fail, "danger", false);
           }
         } else {
-          alert(this.i18n.errorqr);
-          if (closeWindow) {
-            window.close();
-          }
+          this.setStatus(this.i18n.errorqr, "danger", false);
         }
       } else {
-        alert(this.i18n.updateFailure);
-        if (closeWindow) {
-          window.alert(this.i18n.updateFailure);
-          window.close();
-        }
+        this.setStatus(this.i18n.updateFailure, "danger", false);
       }
       return;
     },

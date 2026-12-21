@@ -1,159 +1,201 @@
-// Re-usable ui components
+// Hybrid Monochrome Design Tokens & Controls
 
-// Colors
-// go from darkest to lightest
-
-$themes: (
-  normal: (
-    black-1: black,
-    black-transparent: rgba(0, 0, 0, 0.5),
-    white-1: white,
-    white-transparent: rgba(255, 255, 255, 0.5),
-    grey-1: grey,
-    grey-2: #ccc,
-    grey-3: #eee,
-    grey-background: #eee,
-    blue-1: #08c,
-    yellow-1: #fff1ba,
-    yellow-2: #fff4cc,
-    red-1: #dd4b39,
-    red-2: #eea59c,
-    black-search: #2a2a2e,
-    white-search: #f9f9fa,
-    grey-search: #b1b1b3,
-    blue-menu: #f4fcff,
-  ),
-  accessibility: (
-    black-1: white,
-    black-transparent: rgba(255, 255, 255, 1),
-    white-1: black,
-    white-transparent: rgba(0, 0, 0, 0.5),
-    grey-1: white,
-    grey-2: white,
-    grey-3: white,
-    grey-background: black,
-    blue-1: yellow,
-    yellow-1: yellow,
-    yellow-2: yellow,
-    red-1: red,
-    red-2: red,
-    black-search: white,
-    white-search: black,
-    grey-search: white,
-    blue-menu: cyan,
-  ),
-  dark: (
-    black-1: #ccc,
-    black-transparent: rgba(255, 255, 255, 0.5),
-    white-1: #242424,
-    white-transparent: rgba(0, 0, 0, 0.5),
-    grey-1: grey,
-    grey-2: rgba(255, 255, 255, 0.15),
-    grey-3: #444,
-    grey-background: #1e1e1e,
-    blue-1: white,
-    yellow-1: rgba(255, 255, 255, 0.5),
-    yellow-2: rgba(255, 255, 255, 0.35),
-    red-1: #dd4b39,
-    red-2: #61221a,
-    black-search: white,
-    white-search: #202020,
-    grey-search: rgba(255, 255, 255, 0.35),
-    blue-menu: #2a2d2e,
-  ),
-  simple: (
-    black-1: black,
-    black-transparent: rgba(0, 0, 0, 0.5),
-    white-1: white,
-    white-transparent: rgba(255, 255, 255, 0.5),
-    grey-1: grey,
-    grey-2: #ccc,
-    grey-3: #eee,
-    grey-background: #fff,
-    blue-1: #08c,
-    yellow-1: #fff1ba,
-    yellow-2: #fff4cc,
-    red-1: #dd4b39,
-    red-2: #eea59c,
-    black-search: #2a2a2e,
-    white-search: #f9f9fa,
-    grey-search: #b1b1b3,
-    blue-menu: #f4fcff,
-  ),
-  compact: (
-    black-1: black,
-    black-transparent: rgba(0, 0, 0, 0.5),
-    white-1: white,
-    white-transparent: rgba(255, 255, 255, 0.5),
-    grey-1: grey,
-    grey-2: #ccc,
-    grey-3: #eee,
-    grey-background: #fff,
-    blue-1: #08c,
-    yellow-1: #fff1ba,
-    yellow-2: #fff4cc,
-    red-1: #dd4b39,
-    red-2: #eea59c,
-    black-search: #2a2a2e,
-    white-search: #f9f9fa,
-    grey-search: #b1b1b3,
-    blue-menu: #f4fcff,
-  ),
-  flat: (
-    black-1: black,
-    black-transparent: rgba(0, 0, 0, 0.5),
-    white-1: white,
-    white-transparent: rgba(255, 255, 255, 0.5),
-    grey-1: grey,
-    grey-2: #ccc,
-    grey-3: #eee,
-    grey-background: #eee,
-    blue-1: #08c,
-    yellow-1: #fff1ba,
-    yellow-2: #fff4cc,
-    red-1: #dd4b39,
-    red-2: #eea59c,
-    black-search: #2a2a2e,
-    white-search: #f9f9fa,
-    grey-search: #b1b1b3,
-    blue-menu: #f4fcff,
-  ),
-);
-
-$theme-map: null;
-
-@mixin themify($themes: $themes) {
-  @each $theme, $map in $themes {
-    .theme-#{$theme} & {
-      $theme-map: () !global;
-      @each $key, $submap in $map {
-        $value: map-get(map-get($themes, $theme), "#{$key}");
-        $theme-map: map-merge(
-          $theme-map,
-          (
-            $key: $value,
-          )
-        ) !global;
-      }
-      @content;
-      $theme-map: null !global;
-    }
-  }
+@font-face {
+  font-family: "Geist";
+  src: url("fonts/Geist-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
 }
 
-@function themed($key) {
-  @return map-get($theme-map, $key);
+@font-face {
+  font-family: "Geist";
+  src: url("fonts/Geist-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
 }
 
-// Shared
-@mixin hover-black {
-  &:hover {
-    svg {
-      @include themify($themes) {
-        fill: themed("black-1");
-      }
-    }
-  }
+@font-face {
+  font-family: "Geist";
+  src: url("fonts/Geist-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  src: url("fonts/GeistMono-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  src: url("fonts/GeistMono-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --bw-font-sans: "Geist", "Helvetica Neue", Helvetica, Arial, system-ui,
+    -apple-system, sans-serif;
+  --bw-font-mono: "Geist Mono", "Droid Sans Mono", Menlo, SFMono-Regular,
+    Consolas, monospace;
+}
+
+:root,
+.theme-normal {
+  color-scheme: light;
+  --bw-bg-primary: #f2f3f4;
+  --bw-bg-secondary: #fafafa;
+  --bw-bg-tertiary: #e7e7e7;
+  --bw-bg-quaternary: #e0e2e5;
+  --bw-bg-nav: #f2f3f4;
+  --bw-fg-nav: #171717;
+  --bw-fg-nav-muted: #4d4d4d;
+  --bw-bg-nav-hover: rgba(15, 23, 42, 0.06);
+  --bw-border-nav: rgba(15, 23, 42, 0.09);
+  --bw-focus-nav: #0070f3;
+  --bw-bg-overlay: rgba(15, 23, 42, 0.56);
+  --bw-fg-heading: #171717;
+  --bw-fg-body: #4d4d4d;
+  --bw-fg-muted: #666666;
+  --bw-border-base: rgba(15, 23, 42, 0.09);
+  --bw-border-light: rgba(15, 23, 42, 0.06);
+  --bw-border-strong: rgba(15, 23, 42, 0.22);
+  --bw-brand: #171717;
+  --bw-brand-hover: #333333;
+  --bw-brand-fg: #f2f3f4;
+  --bw-brand-soft: rgba(15, 23, 42, 0.06);
+  --bw-success: #0f7b3f;
+  --bw-success-soft: #e6f6ec;
+  --bw-danger: #dc2626;
+  --bw-danger-soft: #fcebeb;
+  --bw-warning: #b45309;
+  --bw-warning-soft: #fdf6df;
+  --bw-warning-border: #f3d98b;
+  --bw-focus-ring: #0070f3;
+  --bw-switch-track: #d0d7e2;
+  --bw-shadow-sm: none;
+  --bw-shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --bw-shadow-lg: 0 12px 28px rgba(15, 23, 42, 0.14);
+  --bw-popup-width: 360px;
+  --bw-popup-scale: 1;
+}
+
+.theme-dark {
+  color-scheme: dark;
+  --bw-bg-primary: #000000;
+  --bw-bg-secondary: #0a0a0a;
+  --bw-bg-tertiary: #171717;
+  --bw-bg-quaternary: rgba(255, 255, 255, 0.09);
+  --bw-bg-nav: #000000;
+  --bw-fg-nav: #ededed;
+  --bw-fg-nav-muted: #a1a1a1;
+  --bw-bg-nav-hover: rgba(255, 255, 255, 0.09);
+  --bw-border-nav: rgba(255, 255, 255, 0.14);
+  --bw-focus-nav: #52a8ff;
+  --bw-bg-overlay: rgba(0, 0, 0, 0.78);
+  --bw-fg-heading: #ededed;
+  --bw-fg-body: #a1a1a1;
+  --bw-fg-muted: #787878;
+  --bw-border-base: rgba(255, 255, 255, 0.14);
+  --bw-border-light: rgba(255, 255, 255, 0.09);
+  --bw-border-strong: rgba(255, 255, 255, 0.24);
+  --bw-brand: #ededed;
+  --bw-brand-hover: #d4d4d4;
+  --bw-brand-fg: #000000;
+  --bw-brand-soft: rgba(255, 255, 255, 0.11);
+  --bw-success: #46a758;
+  --bw-success-soft: #0f291a;
+  --bw-danger: #ff6166;
+  --bw-danger-soft: #2f1215;
+  --bw-warning: #ffb224;
+  --bw-warning-soft: #2b1d08;
+  --bw-warning-border: #66420d;
+  --bw-focus-ring: #52a8ff;
+  --bw-switch-track: #2e2e2e;
+  --bw-shadow-sm: none;
+  --bw-shadow-md: 0 6px 16px rgba(0, 0, 0, 0.5);
+  --bw-shadow-lg: 0 16px 36px rgba(0, 0, 0, 0.65);
+}
+
+.theme-graphite {
+  color-scheme: dark;
+  --bw-bg-primary: #0b0c0e;
+  --bw-bg-secondary: #131518;
+  --bw-bg-tertiary: #181a1f;
+  --bw-bg-quaternary: #1c1f24;
+  --bw-bg-nav: #0b0c0e;
+  --bw-fg-nav: #ededed;
+  --bw-fg-nav-muted: #a8b0bc;
+  --bw-bg-nav-hover: rgba(255, 255, 255, 0.08);
+  --bw-border-nav: rgba(255, 255, 255, 0.1);
+  --bw-focus-nav: #52a8ff;
+  --bw-bg-overlay: rgba(2, 6, 23, 0.72);
+  --bw-fg-heading: #ededed;
+  --bw-fg-body: #a8b0bc;
+  --bw-fg-muted: #7d8592;
+  --bw-border-base: rgba(255, 255, 255, 0.1);
+  --bw-border-light: rgba(255, 255, 255, 0.07);
+  --bw-border-strong: rgba(255, 255, 255, 0.24);
+  --bw-brand: #ededed;
+  --bw-brand-hover: #d4d4d4;
+  --bw-brand-fg: #0b0c0e;
+  --bw-brand-soft: rgba(255, 255, 255, 0.11);
+  --bw-success: #46a758;
+  --bw-success-soft: #0f291a;
+  --bw-danger: #ff6166;
+  --bw-danger-soft: #2f1215;
+  --bw-warning: #ffb224;
+  --bw-warning-soft: #2b1d08;
+  --bw-warning-border: #66420d;
+  --bw-focus-ring: #52a8ff;
+  --bw-switch-track: #2a2e35;
+  --bw-shadow-sm: none;
+  --bw-shadow-md: 0 6px 16px rgba(0, 0, 0, 0.45);
+  --bw-shadow-lg: 0 16px 36px rgba(0, 0, 0, 0.6);
+}
+
+.theme-accessibility {
+  color-scheme: dark;
+  --bw-bg-primary: #000000;
+  --bw-bg-secondary: #000000;
+  --bw-bg-tertiary: #000000;
+  --bw-bg-quaternary: #1a1a1a;
+  --bw-bg-nav: #000000;
+  --bw-fg-nav: #ffffff;
+  --bw-fg-nav-muted: #ffffff;
+  --bw-bg-nav-hover: #1a1a1a;
+  --bw-border-nav: #ffffff;
+  --bw-focus-nav: #ffff00;
+  --bw-bg-overlay: rgba(0, 0, 0, 0.85);
+  --bw-fg-heading: #ffffff;
+  --bw-fg-body: #ffffff;
+  --bw-fg-muted: #ffffff;
+  --bw-border-base: #ffffff;
+  --bw-border-light: #ffffff;
+  --bw-border-strong: #ffffff;
+  --bw-brand: #ffff00;
+  --bw-brand-hover: #ffff66;
+  --bw-brand-fg: #000000;
+  --bw-brand-soft: #1a1a1a;
+  --bw-success: #00ff00;
+  --bw-success-soft: #003300;
+  --bw-danger: #ff4444;
+  --bw-danger-soft: #440000;
+  --bw-warning: #ffff00;
+  --bw-warning-soft: #333300;
+  --bw-warning-border: #ffff00;
+  --bw-focus-ring: #ffff00;
+  --bw-switch-track: #000000;
+  --bw-shadow-sm: none;
+  --bw-shadow-md: none;
+  --bw-shadow-lg: none;
 }
 
 @mixin icon-special($size, $color) {
@@ -165,53 +207,81 @@ $theme-map: null;
   }
 }
 
-// Classes
 .button {
-  margin: 10px;
-  padding: 20px;
-  border-radius: 2px;
+  margin: 8px 14px;
+  padding: 10px 16px;
+  border-radius: 12px;
   position: relative;
   text-align: center;
-  font-size: 16px;
-  width: -moz-available;
-  width: -webkit-fill-available;
-  @include themify($themes) {
-    background: themed("white-1");
-    border: themed("grey-2") 1px solid;
-    color: themed("grey-1");
-  }
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  display: block;
+  width: calc(100% - 28px);
+  text-decoration: none;
+  background: var(--bw-bg-secondary);
+  border: 1px solid var(--bw-border-base);
+  color: var(--bw-fg-heading);
   cursor: pointer;
+  transition: background 150ms ease, border-color 150ms ease,
+    transform 120ms ease;
 
   &:hover {
-    @include themify($themes) {
-      color: themed("black-1");
-    }
+    background: var(--bw-bg-quaternary);
+    border-color: var(--bw-border-strong);
+  }
+
+  &:active {
+    transform: scale(0.985);
   }
 }
 
 .button-small {
   @extend .button;
-  font-size: 12px;
-  margin: 20px 100px;
-  padding: 10px;
+  font-size: 13px;
+  margin: 14px auto;
+  width: 140px;
+  padding: 8px 14px;
+  border-radius: 12px;
 }
 
 .input {
   display: block;
-  margin: 15px 10px 20px 10px;
-  padding: 5px 10px;
-  width: 260px;
-  border: none;
-  @include themify($themes) {
-    color: themed("black-1");
-    border-bottom: themed("black-1") 1px solid;
-    background: themed("grey-3");
-  }
+  margin: 6px 14px 12px 14px;
+  padding: 9px 12px;
+  width: calc(100% - 28px);
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--bw-fg-heading);
+  border: 1px solid var(--bw-border-base);
+  background: var(--bw-bg-secondary);
   outline: none;
+  transition: border-color 150ms ease, background 150ms ease,
+    box-shadow 150ms ease;
+
+  &::placeholder {
+    color: var(--bw-fg-muted);
+  }
+
+  &:focus {
+    background: var(--bw-bg-primary);
+    border-color: var(--bw-brand);
+    box-shadow: 0 0 0 2px var(--bw-brand-soft);
+
+    .theme-accessibility & {
+      box-shadow: 0 0 0 2px var(--bw-focus-ring);
+    }
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
 }
 
 a {
-  @include themify($themes) {
-    color: themed("blue-1");
-  }
+  color: var(--bw-brand);
 }

@@ -1,7 +1,21 @@
 <template>
-  <div id="import" class="theme-normal">
-    <div v-if="!shouldShowPassphrase">
-      <div class="import_tab">
+  <div id="import">
+    <header class="import-header">
+      <h1>{{ i18n.import_backup }}</h1>
+      <p id="import_info">
+        {{ i18n.otp_backup_inform }}
+        <a href="#" v-on:click.prevent="openLink(backupHelpUrl)">{{
+          i18n.otp_backup_learn
+        }}</a>
+      </p>
+    </header>
+
+    <div v-if="!shouldShowPassphrase" class="import-body">
+      <div class="import-notice" role="note">
+        {{ i18n.import_overwrite_notice }}
+      </div>
+
+      <div class="import_tab" role="tablist">
         <input
           type="radio"
           id="import_file_radio"
@@ -24,16 +38,12 @@
         />
         <label for="import_code_radio">{{ i18n.import_backup_code }}</label>
       </div>
-      <div>
-        <p id="import_info">
-          {{ i18n.otp_backup_inform }}
-          <a href="https://otp.ee/otpbackup" target="_blank">{{
-            i18n.otp_backup_learn
-          }}</a>
-        </p>
+
+      <div class="import-panel">
+        <component v-bind:is="importType" />
       </div>
-      <component v-bind:is="importType" />
     </div>
+
     <div v-if="shouldShowPassphrase" class="error_password">
       {{ i18n.import_error_password }}
     </div>
@@ -41,6 +51,7 @@
 </template>
 <script lang="ts">
 import { defineComponent } from "vue";
+import { APP_LINKS } from "../config/links";
 import FileImport from "./Import/FileImport.vue";
 import QrImport from "./Import/QrImport.vue";
 import TextImport from "./Import/TextImport.vue";
@@ -54,7 +65,13 @@ export default defineComponent({
     return {
       importType,
       shouldShowPassphrase: shouldShowPassphrase(this.$entries),
+      backupHelpUrl: APP_LINKS.backupHelp,
     };
+  },
+  methods: {
+    openLink(url: string) {
+      window.open(url, "_blank");
+    },
   },
   components: {
     FileImport,
