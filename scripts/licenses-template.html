@@ -1,85 +1,283 @@
 <!DOCTYPE html>
+<html lang="en">
 
 <head>
   <meta charset="utf-8">
-  <meta name="viewport"
-    content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>About &amp; Open-Source Licenses — Authenticator</title>
+  <style>
+    @font-face {
+      font-family: "Geist";
+      src: url("../css/fonts/Geist-Regular.woff2") format("woff2");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "Geist";
+      src: url("../css/fonts/Geist-Medium.woff2") format("woff2");
+      font-weight: 500;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "Geist";
+      src: url("../css/fonts/Geist-SemiBold.woff2") format("woff2");
+      font-weight: 600;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "Geist Mono";
+      src: url("../css/fonts/GeistMono-Regular.woff2") format("woff2");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      color-scheme: light dark;
+      --bg-canvas: #f7f8fa;
+      --bg-card: #ffffff;
+      --bg-code: #f1f3f5;
+      --fg-primary: #171717;
+      --fg-secondary: #52525b;
+      --border-base: rgba(0, 0, 0, 0.09);
+      --link: #0070f3;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-canvas: #0a0a0a;
+        --bg-card: #141414;
+        --bg-code: #1c1c1e;
+        --fg-primary: #ededed;
+        --fg-secondary: #a1a1aa;
+        --border-base: rgba(255, 255, 255, 0.12);
+        --link: #52a8ff;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 36px 20px 64px;
+      background: var(--bg-canvas);
+      color: var(--fg-primary);
+      font-family: "Geist", system-ui, -apple-system, sans-serif;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+    }
+
+    a {
+      color: var(--link);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    .page-header {
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border-base);
+    }
+
+    #package-name {
+      margin: 0 0 6px;
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    #package-name a {
+      color: var(--fg-primary);
+    }
+
+    .header-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      color: var(--fg-secondary);
+      font-size: 13px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-base);
+      border-radius: 12px;
+      padding: 18px 20px;
+      margin-bottom: 16px;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .card p {
+      margin: 0 0 10px;
+      color: var(--fg-secondary);
+    }
+
+    .card p:last-child {
+      margin-bottom: 0;
+    }
+
+    .licenses-heading {
+      margin: 28px 0 6px;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .licenses-hint {
+      margin: 0 0 12px;
+      color: var(--fg-secondary);
+      font-size: 13px;
+    }
+
+    .licenses-list {
+      background: var(--bg-card);
+      border: 1px solid var(--border-base);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .license-item {
+      border-bottom: 1px solid var(--border-base);
+    }
+
+    .license-item:last-child {
+      border-bottom: 0;
+    }
+
+    .license-item summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      cursor: pointer;
+      font-size: 13.5px;
+      font-weight: 500;
+    }
+
+    .license-item summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .license-item summary::after {
+      content: "+";
+      flex-shrink: 0;
+      color: var(--fg-secondary);
+      font-family: "Geist Mono", monospace;
+      font-size: 15px;
+      line-height: 1;
+    }
+
+    .license-item[open] summary::after {
+      content: "−";
+    }
+
+    .license-item summary:hover {
+      background: var(--bg-code);
+    }
+
+    .license-pkgs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px;
+    }
+
+    .license-item blockquote {
+      margin: 0 16px 14px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      background: var(--bg-code);
+      border: 1px solid var(--border-base);
+      color: var(--fg-secondary);
+      font-family: "Geist Mono", monospace;
+      font-size: 12px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      overflow-x: auto;
+    }
+  </style>
 </head>
 
 <body>
-  <h1 id="package-name">
-    <a href="https://github.com/Authenticator-Extension">
-      Authenticator Extension
-    </a>
-  </h1>
-  <div class="licenses">
-    <h2>Acknowledgements</h2>
-    <p>Google and Google Drive are trademarks of Google LLC.</p>
-    <p>
-      <a target="_blank" href="https://github.com/FortAwesome/Font-Awesome">
-        Font Awesome Free
-      </a> - Licensed under CC BY 4.0
-    </p>
-    <p>
-      <a target="_blank" href="http://www.droidfonts.com/">
-        Droid Sans Mono
-      </a> - Copyright Steve Matteson. Licensed under the Apache License.
-    </p>
-    <p>
-      Thanks to
-      <a target="_blank" href="https://github.com/multiwebinc">Mike Robinson</a>
-      &lt;3
-    </p>
-    <p>
-      We would like to extend our heartfelt thanks to Laurent, the Chief Information Security Officer (CISO) of the University of Luxembourg, for the invaluable support and contribution to this project. During the development process, the CISO team provided critical security recommendations that helped us identify and address potential vulnerabilities, significantly enhancing the security and reliability of the project.
-    </p>
-    <p>
-      We especially want to acknowledge the University of Luxembourg's information security team for their selfless contribution, which not only facilitated the progress of this project but also had a positive impact on the broader open-source community. We recognize that the success of open-source software depends heavily on collaboration and support from various stakeholders, and the involvement of the University of Luxembourg has allowed us to offer a more secure and dependable product to a wider audience.
-    </p>
-    <p>
-      We understand that while open-source software is free, maintaining and improving these projects requires significant resources. The University of Luxembourg’s information security team has demonstrated their strong commitment to the open-source community, contributing not just within their university but to users and developers globally. We hope this acknowledgment will help them continue to secure the support and resources necessary to further advance open-source initiatives.
-    </p>
-    <p>
-      Once again, we express our sincere gratitude to the University of Luxembourg's CISO team for their valuable advice and assistance.
-    </p>
-    <p><a target="_blank" href="qrdebug.html">QR Debugging</a></p>
-    {{#renderLicenses}}
-    <h3>
-      {{#pkgs}}
-      {{#homepage}}<a href="{{{homepage}}}">{{/homepage}}{{name}}{{#homepage}}</a>{{/homepage}}{{#comma}}, {{/comma}}
-      {{/pkgs}}
-    </h3>
-    <blockquote>
-      {{text}}
-    </blockquote>
-    {{/renderLicenses}}
-  </div>
-  <style>
-    .licenses blockquote {
-      white-space: pre-wrap;
-      background-color: whitesmoke;
-      padding-left: 1rem;
-      padding-right: 1rem;
-      display: inline-block;
-      width: 50%;
-    }
+  <main class="container">
+    <header class="page-header">
+      <h1 id="package-name">
+        <a target="_blank" href="https://github.com/Shiva9168/Authenticator">
+          Authenticator Extension
+        </a>
+      </h1>
+      <div class="header-links">
+        <a target="_blank" href="https://shiva9168.github.io/authenticator-docs/">Documentation</a>
+        <a target="_blank" href="https://github.com/Shiva9168/Authenticator">Source Code</a>
+      </div>
+    </header>
 
-    @media only screen and (max-width: 768px) {
-      .licenses blockquote {
-        width: 100%;
-        margin: 0px;
-      }
-    }
+    <section class="card">
+      <h2>Acknowledgements</h2>
+      <p>
+        Forked from and built upon the original
+        <a target="_blank" href="https://github.com/Authenticator-Extension/Authenticator">Authenticator Extension</a>
+        (<a target="_blank" href="https://authenticator.cc">authenticator.cc</a>).
+      </p>
+      <p>Google and Google Drive are trademarks of Google LLC.</p>
+      <p>
+        <a target="_blank" href="https://github.com/FortAwesome/Font-Awesome">Font Awesome Free</a>
+        &mdash; Licensed under CC BY 4.0
+      </p>
+      <p>
+        Geist &amp; Geist Mono &mdash; Licensed under the SIL Open Font License 1.1
+      </p>
+      <p>
+        <a target="_blank" href="http://www.droidfonts.com/">Droid Sans Mono</a>
+        &mdash; Copyright Steve Matteson. Licensed under the Apache License.
+      </p>
+      <p>
+        Thanks to
+        <a target="_blank" href="https://github.com/multiwebinc">Mike Robinson</a>
+        &lt;3
+      </p>
+      <p>
+        Thanks to Laurent, Chief Information Security Officer (CISO) of the University of Luxembourg, and the University of Luxembourg's information security team for their security recommendations and contributions to the upstream project.
+      </p>
+    </section>
 
-    @media only screen and (min-width: 768px) {
-      body {
-        margin-left: 10vw;
-      }
-    }
-
-    .licenses h3,
-    #package-name {
-      font-family: sans-serif;
-    }
-  </style>
+    <h2 class="licenses-heading">Third-Party Licenses</h2>
+    <p class="licenses-hint">Click any package group below to view its full license text.</p>
+    <div class="licenses licenses-list">
+      {{#renderLicenses}}
+      <details class="license-item">
+        <summary>
+          <span class="license-pkgs">
+            {{#pkgs}}<span>{{#homepage}}<a target="_blank" href="{{{homepage}}}">{{/homepage}}{{name}}{{#homepage}}</a>{{/homepage}}{{#comma}},&#160;{{/comma}}</span>{{/pkgs}}
+          </span>
+        </summary>
+        <blockquote>{{text}}</blockquote>
+      </details>
+      {{/renderLicenses}}
+    </div>
+  </main>
 </body>
+
+</html>

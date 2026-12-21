@@ -99,11 +99,93 @@ fs.copyFileSync(
   path.join(rootDir, "css/mocha.css")
 );
 
-if (platform === "prod") {
+const licensesPath = path.join(rootDir, "view/licenses.html");
+const licensesTemplatePath = path.join(rootDir, "scripts/licenses-template.html");
+const shouldGenerateLicenses =
+  platform === "prod" ||
+  !fs.existsSync(licensesPath) ||
+  fs.statSync(licensesTemplatePath).mtimeMs > fs.statSync(licensesPath).mtimeMs;
+
+function cleanLicensesHtml(filePath) {
+  const pkgJson = JSON.parse(
+    fs.readFileSync(path.join(rootDir, "package.json"), "utf8")
+  );
+  const runtimeDeps = new Set(
+    Object.keys(pkgJson.dependencies || {}).filter((d) => !d.startsWith("@types/"))
+  );
+
+  const html = fs.readFileSync(filePath, "utf8");
+  const itemRegex = /<details class="license-item">[\s\S]*?<\/details>/g;
+  const items = html.match(itemRegex);
+  if (!items || items.length === 0) {
+    return;
+  }
+
+  const pkgLinkRegex = /<span>((?:<a [^>]+>)?([^<]+)(?:<\/a>)?)(?:,&#160;)?<\/span>/g;
+  const byLicenseText = new Map();
+
+  for (const item of items) {
+    const pkgsMatch = item.match(
+      /<span class="license-pkgs">([\s\S]*?)<\/span>\s*<\/summary>/
+    );
+    const textMatch = item.match(/<blockquote>([\s\S]*?)<\/blockquote>/);
+    if (!pkgsMatch || !textMatch) {
+      continue;
+    }
+
+    const licenseText = textMatch[1].trim();
+    const normKey = licenseText.replace(/\s+/g, " ");
+    const pkgMap = byLicenseText.get(normKey)?.pkgs || new Map();
+
+    let m;
+    pkgLinkRegex.lastIndex = 0;
+    while ((m = pkgLinkRegex.exec(pkgsMatch[1])) !== null) {
+      const anchorHtml = m[1];
+      const name = m[2].replace(/&#x2F;/g, "/").trim();
+      if (runtimeDeps.has(name) && !pkgMap.has(name)) {
+        pkgMap.set(name, anchorHtml);
+      }
+    }
+
+    if (pkgMap.size > 0 && !byLicenseText.has(normKey)) {
+      byLicenseText.set(normKey, { pkgs: pkgMap, text: licenseText });
+    }
+  }
+
+  const rendered = Array.from(byLicenseText.values())
+    .map(({ pkgs, text }) => {
+      const entries = Array.from(pkgs.values());
+      const spans = entries
+        .map((anchor, i) =>
+          i < entries.length - 1
+            ? `<span>${anchor},&#160;</span>`
+            : `<span>${anchor}</span>`
+        )
+        .join("");
+      return `      <details class="license-item">
+        <summary>
+          <span class="license-pkgs">
+            ${spans}
+          </span>
+        </summary>
+        <blockquote>${text}</blockquote>
+      </details>`;
+    })
+    .join("\n");
+
+  const updated = html.replace(
+    /(<div class="licenses licenses-list">)[\s\S]*?(<\/div>\s*<\/main>)/,
+    `$1\n${rendered}\n    $2`
+  );
+  fs.writeFileSync(filePath, updated, "utf8");
+}
+
+if (shouldGenerateLicenses) {
   console.log("Generating licenses file...");
   run(
     `${bin("npm-license-generator")} --out-path ./view/licenses.html --template ./scripts/licenses-template.html --error-missing=true`
   );
+  cleanLicensesHtml(licensesPath);
 }
 
 function postCompile(targetPlatform, destParent = rootDir) {

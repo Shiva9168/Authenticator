@@ -13,7 +13,6 @@ module.exports = {
     popup: "./src/popup.ts",
     import: "./src/import.ts",
     options: "./src/options.ts",
-    qrdebug: "./src/qrdebug.ts",
     permissions: "./src/permissions.ts",
   },
   module: {
