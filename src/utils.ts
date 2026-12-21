@@ -1,3 +1,14 @@
+export function getSiteNameFromTab(
+  tab?: chrome.tabs.Tab
+): Array<string | null> {
+  if (!tab) {
+    return [null, null];
+  }
+  const title = tab.title?.replace(/[^a-z0-9]/gi, "").toLowerCase() ?? null;
+  const url = tab.url ?? null;
+  return parseSiteName(title, url);
+}
+
 export async function getSiteName() {
   const tab = await getCurrentTab();
   const query = new URLSearchParams(document.location.search.substring(1));
@@ -10,15 +21,16 @@ export async function getSiteName() {
   if (titleFromQuery && urlFromQuery) {
     title = decodeURIComponent(titleFromQuery);
     url = decodeURIComponent(urlFromQuery);
-  } else {
-    if (!tab) {
-      return [null, null];
-    }
-
-    title = tab.title?.replace(/[^a-z0-9]/gi, "").toLowerCase() ?? null;
-    url = tab.url ?? null;
+    return parseSiteName(title, url);
   }
 
+  return getSiteNameFromTab(tab);
+}
+
+function parseSiteName(
+  title: string | null,
+  url: string | null
+): Array<string | null> {
   if (!url) {
     return [title, null];
   }
@@ -91,17 +103,23 @@ export function getMatchedEntriesHash(
   siteName: Array<string | null>,
   entries: OTPEntryInterface[]
 ) {
-  const matchedEnteries = getMatchedEntries(siteName, entries);
-  if (matchedEnteries) {
-    return matchedEnteries.map((entry) => entry.hash);
+  if (siteName.length < 2) {
+    return false;
   }
 
-  return false;
+  const matched: OTPEntryInterface[] = [];
+  for (const entry of entries) {
+    if (isMatchedEntry(siteName, entry, true)) {
+      matched.push(entry);
+    }
+  }
+  return matched.map((entry) => entry.hash);
 }
 
 function isMatchedEntry(
   siteName: Array<string | null>,
-  entry: OTPEntryInterface
+  entry: OTPEntryInterface,
+  allowBrandWord = false
 ) {
   if (!entry.issuer) {
     return false;
@@ -131,6 +149,15 @@ function isMatchedEntry(
 
   if (siteNameFromHost && issuer.indexOf(siteNameFromHost) !== -1) {
     return true;
+  }
+
+  if (allowBrandWord && siteTitle) {
+    const firstWord = (
+      issuerHostMatches[0].trim().split(/[^0-9a-zA-Z]+/)[0] || ""
+    ).toLowerCase();
+    if (firstWord.length >= 4 && siteTitle.indexOf(firstWord) !== -1) {
+      return true;
+    }
   }
 
   return false;

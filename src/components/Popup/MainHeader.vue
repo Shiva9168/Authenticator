@@ -197,6 +197,7 @@ export default defineComponent({
           files: ["/css/content.css"],
         });
 
+        await chrome.storage.session.set({ captureTabId: tab.id });
         chrome.runtime.sendMessage({ action: "updateContentTab", data: tab });
         chrome.tabs.sendMessage(tab.id, { action: "capture" }, (result) => {
           if (result !== "beginCapture") {

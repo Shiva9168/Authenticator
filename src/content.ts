@@ -7,6 +7,7 @@ import scanGIF from "../images/scan.gif";
 
 let captureBoxPositionLeft = 0;
 let captureBoxPositionTop = 0;
+let captureInProgress = false;
 
 function showToast(text: string) {
   const existing = document.getElementById("__ga_toast__");
@@ -55,6 +56,7 @@ if (!document.getElementById("__ga_grayLayout__")) {
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     switch (message.action) {
       case "capture":
+        captureInProgress = true;
         sendResponse("beginCapture");
         showGrayLayout();
         break;
@@ -153,6 +155,9 @@ function showGrayLayout() {
 }
 
 function grayLayoutDown(event: MouseEvent) {
+  if (!event.isTrusted || !captureInProgress) {
+    return;
+  }
   if (event.button === 1 || event.button === 2) {
     event.preventDefault();
     return;
@@ -178,6 +183,9 @@ function grayLayoutDown(event: MouseEvent) {
 }
 
 function grayLayoutMove(event: MouseEvent) {
+  if (!event.isTrusted || !captureInProgress) {
+    return;
+  }
   if (event.button === 1 || event.button === 2) {
     event.preventDefault();
     return;
@@ -199,6 +207,10 @@ function grayLayoutMove(event: MouseEvent) {
 }
 
 function grayLayoutUp(event: MouseEvent) {
+  if (!event.isTrusted || !captureInProgress) {
+    return;
+  }
+  captureInProgress = false;
   const grayLayout = document.getElementById("__ga_grayLayout__");
   const captureBox = document.getElementById("__ga_captureBox__");
   if (!captureBox || !grayLayout) {

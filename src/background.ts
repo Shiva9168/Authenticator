@@ -4,7 +4,7 @@ import { Encryption } from "./models/encryption";
 import { EntryStorage, ManagedStorage } from "./models/storage";
 import { Dropbox, Drive, OneDrive } from "./models/backup";
 import {
-  getSiteName,
+  getSiteNameFromTab,
   getMatchedEntries,
   getCurrentTab,
   okToInjectContentScript,
@@ -35,19 +35,23 @@ chrome.runtime.onMessage.addListener(async (message, sender) => {
   const isExtensionPage = !sender.tab;
 
   if (message.action === "getCapture") {
-    if (!sender.tab) {
+    if (!sender.tab || !sender.tab.id) {
       return;
     }
-    const url = await getCapture(sender.tab);
-    if (contentTab && contentTab.id) {
-      message.info.url = url;
-      chrome.tabs.sendMessage(contentTab.id, {
-        action: "sendCaptureUrl",
-        info: message.info,
-      });
+    const { captureTabId } = await chrome.storage.session.get("captureTabId");
+    if (captureTabId !== sender.tab.id) {
+      return;
     }
+    await chrome.storage.session.remove("captureTabId");
+    contentTab = sender.tab;
+    const url = await getCapture(sender.tab);
+    message.info.url = url;
+    chrome.tabs.sendMessage(sender.tab.id, {
+      action: "sendCaptureUrl",
+      info: message.info,
+    });
   } else if (message.action === "getTotp") {
-    getTotp(message.info);
+    getTotp(message.info, false, sender.tab?.id);
   } else if (message.action === "cachePassphrase") {
     if (!isExtensionPage) {
       return;
@@ -109,11 +113,11 @@ async function getCapture(tab: chrome.tabs.Tab) {
   return dataUrl;
 }
 
-async function getTotp(text: string, silent = false) {
-  if (!contentTab || !contentTab.id || !text) {
+async function getTotp(text: string, silent = false, targetTabId?: number) {
+  const id = targetTabId ?? contentTab?.id;
+  if (!id || !text) {
     return false;
   }
-  const id = contentTab.id;
 
   if (await isVaultLocked()) {
     !silent && chrome.tabs.sendMessage(id, { action: "errorenc" });
@@ -130,7 +134,7 @@ async function getTotp(text: string, silent = false) {
 
       const getTotpPromises: Array<Promise<boolean>> = [];
       for (const otpUrl of otpUrls) {
-        getTotpPromises.push(getTotp(otpUrl, true));
+        getTotpPromises.push(getTotp(otpUrl, true, id));
       }
 
       const getTotpResults = await Promise.allSettled(getTotpPromises);
@@ -489,6 +493,8 @@ async function uploadBackup(service: string) {
 
 // Show issue page after first install
 chrome.runtime.onInstalled.addListener(async (details) => {
+  await updateContextMenu();
+
   if (details.reason !== "install") {
     return;
   } else if (await ManagedStorage.get("disableInstallHelp", false)) {
@@ -503,6 +509,10 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 
   // https://stackoverflow.com/a/56483156
   return true;
+});
+
+chrome.runtime.onStartup.addListener(() => {
+  void updateContextMenu();
 });
 
 chrome.commands.onCommand.addListener(async (command: string) => {
@@ -528,6 +538,7 @@ chrome.commands.onCommand.addListener(async (command: string) => {
         });
 
         contentTab = tab;
+        await chrome.storage.session.set({ captureTabId: tab.id });
         chrome.tabs.sendMessage(tab.id, { action: "capture" });
       }
       break;
@@ -538,33 +549,32 @@ chrome.commands.onCommand.addListener(async (command: string) => {
       }
       tab = await getCurrentTab();
       if (okToInjectContentScript(tab)) {
-        await chrome.scripting.executeScript({
-          target: { tabId: tab.id },
-          files: ["/dist/content.js"],
-        });
-        await chrome.scripting.insertCSS({
-          target: { tabId: tab.id },
-          files: ["/css/content.css"],
-        });
-
-        contentTab = tab;
-
-        const siteName = await getSiteName();
+        const siteName = getSiteNameFromTab(tab);
         const entries = await EntryStorage.get();
+        const encryption = new Encryption(cachedPassphrase, cachedKeyId);
+        await Promise.all(
+          entries.map((entry) => entry.applyEncryption(encryption))
+        );
         const matchedEntries = getMatchedEntries(siteName, entries);
 
         if (matchedEntries && matchedEntries.length === 1) {
           const entry = matchedEntries[0];
-          const encryption = new Encryption(cachedPassphrase, cachedKeyId);
-          await entry.applyEncryption(encryption);
-
           if (
             entry.code !== CodeState.Encrypted &&
             entry.code !== CodeState.Invalid
           ) {
+            await chrome.scripting.executeScript({
+              target: { tabId: tab.id },
+              files: ["/dist/content.js"],
+            });
+            await chrome.scripting.insertCSS({
+              target: { tabId: tab.id },
+              files: ["/css/content.css"],
+            });
+            contentTab = tab;
             chrome.tabs.sendMessage(tab.id, {
               action: "pastecode",
-              code: matchedEntries[0].code,
+              code: entry.code,
             });
           }
         }
@@ -601,56 +611,47 @@ async function setAutolock() {
   }
 }
 
-let contextMenuListenerRegistered = false;
+if (chrome.contextMenus?.onClicked) {
+  chrome.contextMenus.onClicked.addListener((_info, tab) => {
+    let popupUrl = "view/popup.html?popup=true";
+    if (tab && tab.url && tab.title) {
+      popupUrl +=
+        "&url=" +
+        encodeURIComponent(tab.url) +
+        "&title=" +
+        encodeURIComponent(tab.title);
+    }
+    const windowType = isFirefox ? "detached_panel" : "panel";
+    chrome.windows.create({
+      url: chrome.runtime.getURL(popupUrl),
+      type: windowType as chrome.windows.createTypeEnum,
+      height: 480,
+      width: 360,
+    });
+  });
+}
 
 async function updateContextMenu() {
+  await UserSettings.updateItems();
   chrome.permissions.contains(
     {
       permissions: ["contextMenus"],
     },
     (result) => {
-      if (result) {
-        if (UserSettings.items.enableContextMenu === true) {
-          chrome.contextMenus.removeAll();
+      if (!result) {
+        return;
+      }
+      if (UserSettings.items.enableContextMenu === true) {
+        chrome.contextMenus.removeAll(() => {
           chrome.contextMenus.create({
             id: "otpContextMenu",
             title: chrome.i18n.getMessage("extName"),
             contexts: ["all"],
           });
-          if (!contextMenuListenerRegistered) {
-            contextMenuListenerRegistered = true;
-            chrome.contextMenus.onClicked.addListener((_info, tab) => {
-              let popupUrl = "view/popup.html?popup=true";
-              if (tab && tab.url && tab.title) {
-                popupUrl +=
-                  "&url=" +
-                  encodeURIComponent(tab.url) +
-                  "&title=" +
-                  encodeURIComponent(tab.title);
-              }
-              let windowType;
-              if (isFirefox) {
-                windowType = "detached_panel";
-              } else {
-                windowType = "panel";
-              }
-              chrome.windows.create({
-                url: chrome.runtime.getURL(popupUrl),
-                type: windowType as chrome.windows.createTypeEnum,
-                height: 480,
-                width: 360,
-              });
-
-              // https://stackoverflow.com/a/56483156
-              return true;
-            });
-          }
-        } else {
-          chrome.contextMenus.removeAll();
-        }
+        });
+      } else {
+        chrome.contextMenus.removeAll();
       }
     }
   );
 }
-
-updateContextMenu();
