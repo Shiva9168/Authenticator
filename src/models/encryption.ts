@@ -24,7 +24,7 @@ export class Encryption implements EncryptionInterface {
 
   async getEncryptedString(data: string): Promise<string> {
     if (!this.password) {
-      return data;
+      throw new Error("Cannot encrypt without an active encryption key.");
     }
     const key = await this.getV4Key();
     return encryptV4(data, key);

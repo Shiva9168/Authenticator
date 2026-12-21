@@ -59,12 +59,28 @@ const insightsData: AdvisorInsightInterface[] = [
   },
 ];
 
+function parseIgnoreList(raw: unknown): string[] {
+  if (Array.isArray(raw)) {
+    return raw.filter((item): item is string => typeof item === "string");
+  }
+  if (typeof raw === "string") {
+    try {
+      const parsed = JSON.parse(raw || "[]");
+      return Array.isArray(parsed)
+        ? parsed.filter((item): item is string => typeof item === "string")
+        : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
 async function computeInsights(): Promise<AdvisorInsight[]> {
   await UserSettings.updateItems();
-  const advisorIgnoreList: string[] =
-    typeof UserSettings.items.advisorIgnoreList === "string"
-      ? JSON.parse(UserSettings.items.advisorIgnoreList || "[]")
-      : UserSettings.items.advisorIgnoreList || [];
+  const advisorIgnoreList = parseIgnoreList(
+    UserSettings.items.advisorIgnoreList
+  );
 
   const filteredInsightsData: AdvisorInsightInterface[] = [];
 
@@ -109,10 +125,7 @@ export const useAdvisorStore = defineStore("advisor", {
     },
     async updateInsight() {
       this.insights = await computeInsights();
-      this.ignoreList =
-        typeof UserSettings.items.advisorIgnoreList === "string"
-          ? JSON.parse(UserSettings.items.advisorIgnoreList || "[]")
-          : UserSettings.items.advisorIgnoreList || [];
+      this.ignoreList = parseIgnoreList(UserSettings.items.advisorIgnoreList);
     },
   },
 });
