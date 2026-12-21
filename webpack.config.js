@@ -7,7 +7,7 @@ module.exports = {
   mode: "development",
   devtool: "source-map",
   entry: {
-    argon: "./src/argon.ts",
+    "argon-worker": "./src/argon-worker.ts",
     background: "./src/background.ts",
     content: "./src/content.ts",
     popup: "./src/popup.ts",
@@ -16,14 +16,7 @@ module.exports = {
     permissions: "./src/permissions.ts",
   },
   module: {
-    noParse: /\.wasm$/,
     rules: [
-      {
-        // argon2-browser overrides
-        test: /\.wasm$/,
-        loader: "base64-loader",
-        type: "javascript/auto"
-      },
       {
         test: /\.tsx?$/,
         loader: "ts-loader",

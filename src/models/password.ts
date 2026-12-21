@@ -1,41 +1,41 @@
 import { BrowserStorage, isOldKey } from "./storage";
 
 const ARGON_TIMEOUT_MS = 30000;
+let argonWorker: Worker | null = null;
+
+function getArgonWorker(): Worker {
+  if (!argonWorker) {
+    argonWorker = new Worker("../dist/argon-worker.js");
+  }
+  return argonWorker;
+}
 
 function sendArgonRequest<T>(payload: Record<string, unknown>): Promise<T> {
-  const iframe = document.getElementById(
-    "argon-sandbox"
-  ) as HTMLIFrameElement | null;
-
-  if (!iframe || !iframe.contentWindow) {
-    throw new Error("argon-sandbox missing!");
-  }
-
-  const targetWindow = iframe.contentWindow;
+  const worker = getArgonWorker();
   const requestId = crypto.randomUUID();
 
   return new Promise<T>((resolve, reject) => {
     const timeoutId = window.setTimeout(() => {
-      window.removeEventListener("message", onMessage);
-      reject(new Error("Argon2 sandbox request timed out"));
+      worker.removeEventListener("message", onMessage);
+      worker.terminate();
+      if (argonWorker === worker) {
+        argonWorker = null;
+      }
+      reject(new Error("Argon2 worker request timed out"));
     }, ARGON_TIMEOUT_MS);
 
     function onMessage(event: MessageEvent) {
-      if (
-        event.source !== targetWindow ||
-        !event.data ||
-        event.data.requestId !== requestId
-      ) {
+      if (!event.data || event.data.requestId !== requestId) {
         return;
       }
 
       window.clearTimeout(timeoutId);
-      window.removeEventListener("message", onMessage);
+      worker.removeEventListener("message", onMessage);
       resolve(event.data.response as T);
     }
 
-    window.addEventListener("message", onMessage);
-    targetWindow.postMessage({ ...payload, requestId }, "*");
+    worker.addEventListener("message", onMessage);
+    worker.postMessage({ ...payload, requestId });
   });
 }
 

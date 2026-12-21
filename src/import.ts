@@ -5,6 +5,7 @@ import { loadI18nMessages } from "./store/i18n";
 
 import { Encryption } from "./models/encryption";
 import { decryptV4, deriveAesGcmKey, isV4Envelope } from "./models/crypto-v4";
+import { argonHash, argonVerify } from "./models/password";
 import { EntryStorage } from "./models/storage";
 import { UserSettings } from "./models/settings";
 import { normalizeImportKeys } from "./models/import-keys";
@@ -168,11 +169,10 @@ async function findAndUnlockKey(
     return null;
   }
 
-  const rawHash = await postArgonMessage({
-    action: "hash",
-    value: password,
-    salt: key.salt,
-  });
+  const rawHash = await argonHash(password, key.salt);
+  if (!rawHash) {
+    throw new Error("argon2 did not return a hash!");
+  }
 
   // https://passlib.readthedocs.io/en/stable/lib/passlib.hash.argon2.html#format-algorithm
   const possibleHash = rawHash.split("$")[5];
@@ -182,49 +182,13 @@ async function findAndUnlockKey(
 
   // verify user password by comparing their password hash with the
   // hash of their password's hash
-  const isCorrectPassword = await postArgonMessage({
-    action: "verify",
-    value: possibleHash,
-    hash: key.hash,
-  });
+  const isCorrectPassword = await argonVerify(possibleHash, key.hash);
 
   if (!isCorrectPassword) {
     return null;
   }
 
   return possibleHash;
-}
-
-function postArgonMessage(message: Record<string, unknown>): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const iframe = document.getElementById(
-      "argon-sandbox"
-    ) as HTMLIFrameElement | null;
-    if (!iframe || !iframe.contentWindow) {
-      reject(new Error("Missing argon-sandbox iframe"));
-      return;
-    }
-    const targetWindow = iframe.contentWindow;
-    const requestId = crypto.randomUUID();
-    const timer = window.setTimeout(() => {
-      window.removeEventListener("message", handler);
-      reject(new Error("Argon2 sandbox request timed out"));
-    }, 30000);
-    const handler = (response: MessageEvent) => {
-      if (
-        response.source !== targetWindow ||
-        !response.data ||
-        response.data.requestId !== requestId
-      ) {
-        return;
-      }
-      window.clearTimeout(timer);
-      window.removeEventListener("message", handler);
-      resolve(response.data.response);
-    };
-    window.addEventListener("message", handler);
-    targetWindow.postMessage({ ...message, requestId }, "*");
-  });
 }
 
 export async function getEntryDataFromOTPAuthPerLine(importCode: string) {
