@@ -44,20 +44,19 @@
       @change="requireContextMenuPermission()"
       v-if="isSupported"
     />
-    <div class="control-group" v-show="!!defaultEncryption">
-      <label class="combo-label" for="pref-autolock">{{ i18n.autolock }}</label>
-      <div class="number-inline">
-        <input
-          id="pref-autolock"
-          class="input"
-          type="number"
-          min="0"
-          v-model="autolock"
-          :disabled="Boolean(enforceAutolock)"
-        />
-        <span class="unit-suffix">{{ i18n.minutes }}</span>
-      </div>
-    </div>
+    <a-select-input
+      :label="i18n.autolock"
+      v-model="autolock"
+      :disabled="Boolean(enforceAutolock)"
+      v-if="!!defaultEncryption"
+    >
+      <option value="0">{{ i18n.off }}</option>
+      <option value="1">1m</option>
+      <option value="5">5m</option>
+      <option value="15">15m</option>
+      <option value="30">30m</option>
+      <option value="60">1h</option>
+    </a-select-input>
     <a-select-input
       :label="i18n.clipboard_auto_clear"
       v-model="clipboardClearSeconds"
@@ -170,8 +169,8 @@ export default defineComponent({
         }
         return menuStore.autolock;
       },
-      set(autolock: number) {
-        useMenuStore().setAutolock(autolock);
+      set(autolock: number | string) {
+        useMenuStore().setAutolock(Number(autolock) || 0);
         chrome.runtime.sendMessage({ action: "resetAutolock" });
       },
     },

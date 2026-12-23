@@ -70,7 +70,7 @@ export default defineComponent({
   },
   methods: {
     openLink(url: string) {
-      window.open(url, "_blank");
+      window.open(url, "_blank", "noopener,noreferrer");
     },
   },
   components: {
@@ -84,8 +84,7 @@ export default defineComponent({
         this.shouldShowPassphrase = true;
       }
 
-      // https://stackoverflow.com/a/56483156
-      return true;
+      return false;
     });
   },
 });

@@ -60,7 +60,7 @@ export default defineComponent({
     };
   },
   created() {
-    UserSettings.updateItems();
+    void UserSettings.updateItems();
   },
   computed: {
     defaultEncryption: function () {
@@ -89,18 +89,17 @@ export default defineComponent({
   },
   methods: {
     openLink(url: string) {
-      window.open(url, "_blank");
+      window.open(url, "_blank", "noopener,noreferrer");
       return;
     },
-    getBackupToken(business?: boolean) {
+    async getBackupToken(business?: boolean) {
       UserSettings.items.oneDriveBusiness = Boolean(business);
-      UserSettings.commitItems();
+      await UserSettings.commitItems();
       chrome.runtime.sendMessage({ action: service });
     },
     async backupLogout() {
-      UserSettings.items.oneDriveToken = undefined;
-      UserSettings.items.oneDriveRefreshToken = undefined;
-      UserSettings.commitItems();
+      await UserSettings.removeItem("oneDriveToken");
+      await UserSettings.removeItem("oneDriveRefreshToken");
       useBackupStore().setToken({ service, value: false });
       useStyleStore().hideInfo();
     },
@@ -119,7 +118,7 @@ export default defineComponent({
         notificationStore.alert(
           chrome.i18n.getMessage("token_revoked", ["OneDrive"])
         );
-        UserSettings.removeItem("oneDriveRevoked");
+        await UserSettings.removeItem("oneDriveRevoked");
         useBackupStore().setToken({ service, value: false });
       } else {
         notificationStore.alert(this.i18n.updateFailure);
@@ -131,6 +130,7 @@ export default defineComponent({
     },
   },
   mounted: async function () {
+    await UserSettings.updateItems();
     if (this.backupToken) {
       this.email = await this.getUser();
     }

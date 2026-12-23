@@ -133,7 +133,7 @@ export default defineComponent({
       chrome.tabs.create({ url });
     },
     openLink(url: string) {
-      window.open(url, "_blank");
+      window.open(url, "_blank", "noopener,noreferrer");
       return;
     },
     showInfo(tab: string, event?: MouseEvent) {

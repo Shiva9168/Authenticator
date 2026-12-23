@@ -165,7 +165,7 @@ export default defineComponent({
       useAdvisorStore().dismissInsight("passwordNotSet");
     },
     openLink(url: string) {
-      window.open(url, "_blank");
+      window.open(url, "_blank", "noopener,noreferrer");
       return;
     },
     isMatchedEntry(entry: OTPEntry) {
@@ -270,6 +270,12 @@ export default defineComponent({
             evt.preventDefault();
           }
         },
+        onMove: (evt) => {
+          return (
+            evt.dragged.classList.contains("pinnedEntry") ===
+            evt.related.classList.contains("pinnedEntry")
+          );
+        },
         onEnd: async (evt) => {
           if (
             evt.oldIndex !== undefined &&
@@ -277,7 +283,7 @@ export default defineComponent({
             evt.oldIndex !== evt.newIndex
           ) {
             const accountsStore = useAccountsStore();
-            accountsStore.moveCode({
+            accountsStore.moveSortedEntry({
               from: evt.oldIndex,
               to: evt.newIndex,
             });

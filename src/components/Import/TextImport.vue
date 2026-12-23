@@ -24,6 +24,29 @@ otpauth://hotp/...
       <a-button @click="importBackupCode()">
         {{ i18n.import_backup_code }}
       </a-button>
+      <div v-if="pendingImportData" class="import-preview">
+        <p class="import-preview-text">
+          Found {{ pendingTotalCount }} account(s)
+          <span v-if="pendingUpdateCount > 0">
+            ({{ pendingUpdateCount }} existing will be updated)
+          </span>
+          <span v-if="pendingDuplicateCount > 0">
+            ({{ pendingDuplicateCount }} duplicate token(s))
+          </span>
+        </p>
+        <div class="import-preview-actions">
+          <button
+            type="button"
+            class="import-status-close"
+            @click="cancelImport()"
+          >
+            Cancel
+          </button>
+          <a-button class="button-primary" @click="confirmImport()">{{
+            i18n.ok
+          }}</a-button>
+        </div>
+      </div>
       <div
         v-if="statusMessage"
         class="import-status"
@@ -41,10 +64,11 @@ otpauth://hotp/...
 <script lang="ts">
 import { defineComponent } from "vue";
 import {
+  countExistingUpdates,
   decryptBackupData,
   getEntryDataFromOTPAuthPerLine,
   normalizeImportKeys,
-} from "../../import";
+} from "../../models/backup-import";
 import { EntryStorage } from "../../models/storage";
 import { Encryption } from "../../models/encryption";
 
@@ -56,11 +80,40 @@ export default defineComponent({
       importPassphrase: "",
       statusMessage: "",
       statusType: "success" as "success" | "warning" | "danger",
+      pendingImportData: null as { [hash: string]: RawOTPStorage } | null,
+      pendingTotalCount: 0,
+      pendingUpdateCount: 0,
+      pendingDuplicateCount: 0,
+      pendingFailedCount: 0,
+      pendingSucceededCount: 0,
     };
   },
   methods: {
     closeTab() {
       window.close();
+    },
+    cancelImport() {
+      this.pendingImportData = null;
+      this.pendingTotalCount = 0;
+      this.pendingUpdateCount = 0;
+      this.pendingDuplicateCount = 0;
+    },
+    async confirmImport() {
+      if (!this.pendingImportData) {
+        return;
+      }
+      const data = this.pendingImportData;
+      const failedCount = this.pendingFailedCount;
+      const succeededCount = this.pendingSucceededCount;
+      this.pendingImportData = null;
+      await EntryStorage.import(this.$encryption as Encryption, data);
+      if (failedCount === 0) {
+        this.setStatus(this.i18n.updateSuccess, "success");
+      } else if (succeededCount) {
+        this.setStatus(this.i18n.import_backup_qr_partly_failed, "warning");
+      } else {
+        this.setStatus(this.i18n.updateFailure, "danger");
+      }
     },
     setStatus(message: string, type: "success" | "warning" | "danger") {
       this.statusMessage = message;
@@ -99,17 +152,16 @@ export default defineComponent({
         );
 
         if (Object.keys(decryptedbackupData).length) {
-          await EntryStorage.import(
-            this.$encryption as Encryption,
-            decryptedbackupData
+          const counts = await countExistingUpdates(
+            decryptedbackupData,
+            this.$encryption as Encryption
           );
-          if (failedCount === 0) {
-            this.setStatus(this.i18n.updateSuccess, "success");
-          } else if (succeededCount) {
-            this.setStatus(this.i18n.import_backup_qr_partly_failed, "warning");
-          } else {
-            this.setStatus(this.i18n.updateFailure, "danger");
-          }
+          this.pendingImportData = decryptedbackupData;
+          this.pendingTotalCount = Object.keys(decryptedbackupData).length;
+          this.pendingUpdateCount = counts.overwriteCount;
+          this.pendingDuplicateCount = counts.duplicateTokenCount;
+          this.pendingFailedCount = failedCount;
+          this.pendingSucceededCount = succeededCount;
         } else {
           this.setStatus(this.i18n.updateFailure, "danger");
         }

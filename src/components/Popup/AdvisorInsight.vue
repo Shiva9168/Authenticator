@@ -37,7 +37,7 @@ export default defineComponent({
       useAdvisorStore().dismissInsight(insight.id);
     },
     openLink(url: string) {
-      window.open(url, "_blank");
+      window.open(url, "_blank", "noopener,noreferrer");
       return;
     },
   },

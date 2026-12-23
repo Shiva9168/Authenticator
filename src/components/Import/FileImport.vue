@@ -12,10 +12,44 @@
       <a-text-input
         :label="i18n.phrase"
         type="password"
-        @enter="readFilePassphrase = true"
+        @enter="submitPassphrase()"
         v-model="importFilePassphrase"
       />
-      <a-button @click="readFilePassphrase = true">{{ i18n.ok }}</a-button>
+      <div class="import-preview-actions">
+        <button
+          type="button"
+          class="import-status-close"
+          @click="cancelPassphrase()"
+        >
+          {{ i18n.close }}
+        </button>
+        <a-button class="button-primary" @click="submitPassphrase()">{{
+          i18n.ok
+        }}</a-button>
+      </div>
+    </div>
+    <div v-if="pendingImportData" class="import-preview">
+      <p class="import-preview-text">
+        Found {{ pendingTotalCount }} account(s)
+        <span v-if="pendingUpdateCount > 0">
+          ({{ pendingUpdateCount }} existing will be updated)
+        </span>
+        <span v-if="pendingDuplicateCount > 0">
+          ({{ pendingDuplicateCount }} duplicate token(s))
+        </span>
+      </p>
+      <div class="import-preview-actions">
+        <button
+          type="button"
+          class="import-status-close"
+          @click="cancelImport()"
+        >
+          Cancel
+        </button>
+        <a-button class="button-primary" @click="confirmImport()">{{
+          i18n.ok
+        }}</a-button>
+      </div>
     </div>
     <div
       v-if="statusMessage"
@@ -38,10 +72,11 @@
 <script lang="ts">
 import { defineComponent } from "vue";
 import {
+  countExistingUpdates,
   decryptBackupData,
   getEntryDataFromOTPAuthPerLine,
   normalizeImportKeys,
-} from "../../import";
+} from "../../models/backup-import";
 import { EntryStorage } from "../../models/storage";
 import { Encryption } from "../../models/encryption";
 
@@ -49,16 +84,55 @@ export default defineComponent({
   data: function () {
     return {
       getFilePassphrase: false,
-      readFilePassphrase: false,
+      passphraseResolver: null as ((value: string | null) => void) | null,
       importFilePassphrase: "",
       statusMessage: "",
       statusType: "success" as "success" | "warning" | "danger",
       canClose: false,
+      pendingImportData: null as { [hash: string]: RawOTPStorage } | null,
+      pendingTotalCount: 0,
+      pendingUpdateCount: 0,
+      pendingDuplicateCount: 0,
+      pendingFailedCount: 0,
+      pendingSucceededCount: 0,
+      pendingCloseWindow: false,
     };
   },
   methods: {
     closeTab() {
       window.close();
+    },
+    cancelImport() {
+      this.pendingImportData = null;
+      this.pendingTotalCount = 0;
+      this.pendingUpdateCount = 0;
+      this.pendingDuplicateCount = 0;
+    },
+    async confirmImport() {
+      if (!this.pendingImportData) {
+        return;
+      }
+      const data = this.pendingImportData;
+      const failedCount = this.pendingFailedCount;
+      const succeededCount = this.pendingSucceededCount;
+      const closeWindow = this.pendingCloseWindow;
+      this.pendingImportData = null;
+      await EntryStorage.import(this.$encryption as Encryption, data);
+      if (failedCount === 0) {
+        this.setStatus(
+          this.i18n.updateSuccess,
+          "success",
+          Boolean(closeWindow)
+        );
+      } else if (succeededCount) {
+        this.setStatus(
+          this.i18n.migration_partly_fail,
+          "warning",
+          Boolean(closeWindow)
+        );
+      } else {
+        this.setStatus(this.i18n.migration_fail, "danger", false);
+      }
     },
     setStatus(
       message: string,
@@ -76,7 +150,9 @@ export default defineComponent({
       if (!target || !target.files) {
         return;
       }
-      if (target.files[0]) {
+      const file = target.files[0];
+      target.value = "";
+      if (file) {
         const reader = new FileReader();
         let decryptedFileData: { [hash: string]: RawOTPStorage } = {};
         reader.onload = async () => {
@@ -109,6 +185,7 @@ export default defineComponent({
 
           normalizeImportKeys(importData);
 
+          let requiresPassphrase = false;
           for (const hash in importData) {
             const possibleEntry = importData[hash];
             if (
@@ -121,10 +198,14 @@ export default defineComponent({
             }
 
             if (possibleEntry.keyId || possibleEntry.encrypted) {
+              requiresPassphrase = true;
               try {
-                const oldPassphrase:
-                  | string
-                  | null = await this.getOldPassphrase();
+                const oldPassphrase = await this.getOldPassphrase();
+                if (!oldPassphrase) {
+                  this.getFilePassphrase = false;
+                  this.importFilePassphrase = "";
+                  return;
+                }
 
                 decryptedFileData = await decryptBackupData(
                   importData,
@@ -139,52 +220,56 @@ export default defineComponent({
               decryptedFileData[hash] = possibleEntry;
             }
           }
+          this.getFilePassphrase = false;
+          this.importFilePassphrase = "";
           if (Object.keys(decryptedFileData).length) {
-            await EntryStorage.import(
-              this.$encryption as Encryption,
-              decryptedFileData
+            const counts = await countExistingUpdates(
+              decryptedFileData,
+              this.$encryption as Encryption
             );
-            if (failedCount === 0) {
-              this.setStatus(
-                this.i18n.updateSuccess,
-                "success",
-                Boolean(closeWindow)
-              );
-            } else if (succeededCount) {
-              this.setStatus(
-                this.i18n.migration_partly_fail,
-                "warning",
-                Boolean(closeWindow)
-              );
-            } else {
-              this.setStatus(this.i18n.migration_fail, "danger", false);
-            }
+            this.pendingImportData = decryptedFileData;
+            this.pendingTotalCount = Object.keys(decryptedFileData).length;
+            this.pendingUpdateCount = counts.overwriteCount;
+            this.pendingDuplicateCount = counts.duplicateTokenCount;
+            this.pendingFailedCount = failedCount;
+            this.pendingSucceededCount = succeededCount;
+            this.pendingCloseWindow = Boolean(closeWindow);
           } else {
-            this.setStatus(this.i18n.migration_fail, "danger", false);
-            this.getFilePassphrase = false;
-            this.importFilePassphrase = "";
+            this.setStatus(
+              requiresPassphrase
+                ? this.i18n.phrase_wrong || this.i18n.migration_fail
+                : this.i18n.migration_fail,
+              "danger",
+              false
+            );
           }
         };
-        reader.readAsText(target.files[0], "utf8");
+        reader.readAsText(file, "utf8");
       } else {
         this.setStatus(this.i18n.migration_fail, "danger", false);
       }
       return;
     },
-    async getOldPassphrase() {
-      this.getFilePassphrase = true;
-      while (true) {
-        if (this.readFilePassphrase) {
-          if (this.importFilePassphrase) {
-            this.readFilePassphrase = false;
-            break;
-          } else {
-            this.readFilePassphrase = false;
-          }
-        }
-        await new Promise((resolve) => setTimeout(resolve, 250));
+    submitPassphrase() {
+      if (!this.importFilePassphrase || !this.passphraseResolver) {
+        return;
       }
-      return this.importFilePassphrase;
+      const resolve = this.passphraseResolver;
+      this.passphraseResolver = null;
+      resolve(this.importFilePassphrase);
+    },
+    cancelPassphrase() {
+      const resolve = this.passphraseResolver;
+      this.passphraseResolver = null;
+      this.getFilePassphrase = false;
+      this.importFilePassphrase = "";
+      resolve?.(null);
+    },
+    getOldPassphrase(): Promise<string | null> {
+      this.getFilePassphrase = true;
+      return new Promise((resolve) => {
+        this.passphraseResolver = resolve;
+      });
     },
   },
 });
