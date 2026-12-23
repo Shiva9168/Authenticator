@@ -146,8 +146,34 @@ export const useAccountsStore = defineStore("accounts", {
         }
       }
     },
+    moveSortedEntry(opts: { from: number; to: number }) {
+      const ordered = [...this.sortedEntries];
+      if (
+        opts.from < 0 ||
+        opts.to < 0 ||
+        opts.from >= ordered.length ||
+        opts.to >= ordered.length ||
+        opts.from === opts.to
+      ) {
+        return;
+      }
+      if (
+        Boolean(ordered[opts.from].pinned) !== Boolean(ordered[opts.to].pinned)
+      ) {
+        return;
+      }
+      const [moved] = ordered.splice(opts.from, 1);
+      ordered.splice(opts.to, 0, moved);
+      for (let i = 0; i < ordered.length; i++) {
+        ordered[i].index = i;
+      }
+      this.entries = ordered;
+    },
     pinEntry(entry: OTPEntryInterface) {
-      this.entries[entry.index].pinned = !entry.pinned;
+      const target = this.entries.find((item) => item.hash === entry.hash);
+      if (target) {
+        target.pinned = !target.pinned;
+      }
     },
     updateExport(exportData: { [k: string]: OTPStorage } | unknown) {
       this.exportData = exportData;
@@ -183,6 +209,15 @@ export const useAccountsStore = defineStore("accounts", {
       this.sectorStart = false;
       void UserSettings.updateItems(null);
     },
+    async refreshExports() {
+      this.updateExport(await EntryStorage.getExport(this.entries));
+      this.updateEncExport({
+        entries: (await EntryStorage.getExport(this.entries, true)) as {
+          [k: string]: OTPStorage;
+        },
+        keys: await BrowserStorage.getKeys(),
+      });
+    },
     async deleteCode(hash: string) {
       const index = this.entries.findIndex((entry) => entry.hash === hash);
       if (index > -1) {
@@ -198,6 +233,9 @@ export const useAccountsStore = defineStore("accounts", {
     },
     async addCode(entry: OTPEntryInterface) {
       this.entries.unshift(entry);
+      for (let i = 0; i < this.entries.length; i++) {
+        this.entries[i].index = i;
+      }
       this.updateExport(await EntryStorage.getExport(this.entries));
       this.updateEncExport({
         entries: (await EntryStorage.getExport(this.entries, true)) as {
@@ -271,18 +309,23 @@ export const useAccountsStore = defineStore("accounts", {
         await this.updateEntries();
       }
 
+      const activeKeyId = defaultEncryption.getEncryptionKeyId();
+      this.wrongPassword = false;
+      await UserSettings.migratePlaintextTokens(saltedHash, activeKeyId);
+      if (chrome.storage?.session?.set) {
+        await chrome.storage.session.set({
+          cachedPassphrase: saltedHash,
+          cachedKeyId: activeKeyId,
+        });
+      }
+      chrome.runtime.sendMessage({
+        action: "cachePassphrase",
+        value: saltedHash,
+        keyId: activeKeyId,
+      });
+
       if (!this.currentlyEncrypted) {
         this.shouldShowPassphrase = false;
-        this.wrongPassword = false;
-        await UserSettings.migratePlaintextTokens(
-          saltedHash,
-          defaultEncryption.getEncryptionKeyId()
-        );
-        chrome.runtime.sendMessage({
-          action: "cachePassphrase",
-          value: saltedHash,
-          keyId: defaultEncryption.getEncryptionKeyId(),
-        });
       }
 
       styleStore.hideInfo(true);
@@ -352,6 +395,12 @@ export const useAccountsStore = defineStore("accounts", {
           await BrowserStorage.clearLogs();
         }
 
+        if (chrome.storage?.session?.set) {
+          await chrome.storage.session.set({
+            cachedPassphrase: saltedHash,
+            cachedKeyId: key.id,
+          });
+        }
         chrome.runtime.sendMessage({
           action: "cachePassphrase",
           value: saltedHash,
@@ -375,6 +424,12 @@ export const useAccountsStore = defineStore("accounts", {
 
         await this.updateEntries();
 
+        if (chrome.storage?.session?.set) {
+          await chrome.storage.session.set({
+            cachedPassphrase: null,
+            cachedKeyId: null,
+          });
+        }
         chrome.runtime.sendMessage({ action: "lock" });
       }
 

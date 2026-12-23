@@ -14,6 +14,7 @@ import { useStyleStore } from "./store/Style";
 import { Dropbox, Drive, OneDrive } from "./models/backup";
 import { syncTimeWithGoogle } from "./syncTime";
 import { StorageLocation, UserSettings } from "./models/settings";
+import { EntryStorage } from "./models/storage";
 import { Encryption } from "./models/encryption";
 
 async function migrateLocalStorageToBrowserStorage() {
@@ -77,9 +78,11 @@ async function init() {
 
   // Immediately lock open popup if session passphrase is cleared (e.g. autolock)
   if (chrome.storage.session?.onChanged) {
-    chrome.storage.session.onChanged.addListener((changes) => {
+    chrome.storage.session.onChanged.addListener(async (changes) => {
       if ("cachedPassphrase" in changes && !changes.cachedPassphrase.newValue) {
-        accountsStore.lockVault();
+        if (await EntryStorage.hasEncryptionKey()) {
+          accountsStore.lockVault();
+        }
       }
     });
   }
@@ -89,7 +92,7 @@ async function init() {
 
   // Set document title
   try {
-    document.title = i18n.extName;
+    document.title = i18n.extShortName;
   } catch (e) {
     console.error(e);
   }
@@ -123,11 +126,21 @@ async function init() {
     }
   }, 5000);
 
-  // Open search if '/' is pressed
+  // Open search if '/' is pressed outside text inputs
   document.addEventListener(
     "keyup",
     (e) => {
       if (e.key === "/") {
+        const target = e.target as HTMLElement | null;
+        if (
+          target &&
+          (target.tagName === "INPUT" ||
+            target.tagName === "TEXTAREA" ||
+            target.tagName === "SELECT" ||
+            target.isContentEditable)
+        ) {
+          return;
+        }
         if (styleStore.isMenuShown) {
           return;
         }
@@ -183,7 +196,12 @@ async function init() {
   );
 }
 
-init();
+if (
+  typeof document !== "undefined" &&
+  document.getElementById("authenticator")
+) {
+  void init();
+}
 
 async function runScheduledBackup(
   clientTime: number,
@@ -214,8 +232,7 @@ async function runScheduledBackup(
               notificationStore.alert(
                 chrome.i18n.getMessage("token_revoked", ["Dropbox"])
               );
-              UserSettings.items.dropboxRevoked = undefined;
-              UserSettings.removeItem("dropboxRevoked");
+              await UserSettings.removeItem("dropboxRevoked");
             }
           } catch {
             // ignore
@@ -248,8 +265,7 @@ async function runScheduledBackup(
               notificationStore.alert(
                 chrome.i18n.getMessage("token_revoked", ["Google Drive"])
               );
-              UserSettings.items.driveRevoked = undefined;
-              UserSettings.removeItem("driveRevoked");
+              await UserSettings.removeItem("driveRevoked");
             }
           } catch {
             // ignore
@@ -282,8 +298,7 @@ async function runScheduledBackup(
               notificationStore.alert(
                 chrome.i18n.getMessage("token_revoked", ["OneDrive"])
               );
-              UserSettings.items.oneDriveRevoked = undefined;
-              UserSettings.removeItem("oneDriveRevoked");
+              await UserSettings.removeItem("oneDriveRevoked");
             }
           } catch {
             // ignore

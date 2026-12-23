@@ -124,13 +124,16 @@ export default defineComponent({
           this.currentPhrase
         );
         if (!isCorrectPassword) {
-          notificationStore.ephermalMessage(this.i18n.phrase_not_match);
+          notificationStore.ephermalMessage(this.i18n.phrase_wrong);
           currentViewStore.changeView("SetPasswordPage");
           return;
         }
       }
 
       await useAccountsStore().changePassphrase("");
+      this.currentPhrase = "";
+      this.phrase = "";
+      this.confirm = "";
       notificationStore.ephermalMessage(this.i18n.updateSuccess);
       useStyleStore().hideInfo();
       return;
@@ -170,6 +173,9 @@ export default defineComponent({
       }
 
       await useAccountsStore().changePassphrase(this.phrase);
+      this.currentPhrase = "";
+      this.phrase = "";
+      this.confirm = "";
       notificationStore.ephermalMessage(this.i18n.updateSuccess);
       useStyleStore().hideInfo();
       return;

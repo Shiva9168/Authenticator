@@ -5,7 +5,11 @@ let argonWorker: Worker | null = null;
 
 function getArgonWorker(): Worker {
   if (!argonWorker) {
-    argonWorker = new Worker("../dist/argon-worker.js");
+    const workerUrl =
+      typeof chrome !== "undefined" && chrome.runtime?.getURL
+        ? chrome.runtime.getURL("dist/argon-worker.js")
+        : "../dist/argon-worker.js";
+    argonWorker = new Worker(workerUrl);
   }
   return argonWorker;
 }
