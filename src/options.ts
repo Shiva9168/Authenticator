@@ -9,4 +9,6 @@ async function init() {
   app.mount("#options");
 }
 
-init();
+if (typeof document !== "undefined" && document.getElementById("options")) {
+  void init();
+}

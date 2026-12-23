@@ -39,10 +39,20 @@ export class KeyUtilities {
 
     for (let i = 0; i < base32.length; i++) {
       if (base32.charAt(i) === "=") {
-        bits += "00000";
-        padding++;
+        // Padding is only valid at the end of the Base32 string
+        for (let j = i; j < base32.length; j++) {
+          if (base32.charAt(j) !== "=") {
+            throw new Error("Invalid Base32 string");
+          }
+          bits += "00000";
+          padding++;
+        }
+        break;
       } else {
         const val = base32chars.indexOf(base32.charAt(i).toUpperCase());
+        if (val === -1) {
+          throw new Error("Invalid Base32 string");
+        }
         bits += this.leftpad(val.toString(2), 5, "0");
       }
     }
@@ -113,6 +123,9 @@ export class KeyUtilities {
         break;
       case OTPType.hex:
       case OTPType.hhex:
+        if (!/^[0-9a-f]+$/i.test(secret)) {
+          throw new Error("Invalid hex secret key");
+        }
         key = secret;
         break;
       case OTPType.battle:
@@ -133,6 +146,9 @@ export class KeyUtilities {
     }
 
     if (type !== OTPType.hotp && type !== OTPType.hhex) {
+      if (!period || period <= 0) {
+        throw new Error("Invalid OTP period");
+      }
       let epoch = Math.round(new Date().getTime() / 1000.0);
       if (clockOffset) {
         epoch = epoch + Number(clockOffset);

@@ -101,7 +101,7 @@ import { useQrStore } from "../store/Qr";
 import { useNotificationStore } from "../store/Notification";
 import { useCurrentViewStore } from "../store/CurrentView";
 import { useAccountsStore } from "../store/Accounts";
-import { attachElasticScroll } from "../utils";
+import { attachElasticScroll, resolveTheme } from "../utils";
 
 export default defineComponent({
   data: function () {
@@ -132,15 +132,7 @@ export default defineComponent({
       if (this.theme === "auto") {
         return this.systemPrefersDark ? "dark" : "normal";
       }
-      if (
-        this.theme === "normal" ||
-        this.theme === "accessibility" ||
-        this.theme === "dark" ||
-        this.theme === "graphite"
-      ) {
-        return this.theme;
-      }
-      return "dark";
+      return resolveTheme(this.theme);
     },
   },
   watch: {

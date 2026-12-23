@@ -48,7 +48,7 @@ export default defineComponent({
     };
   },
   created() {
-    UserSettings.updateItems();
+    void UserSettings.updateItems();
   },
   computed: {
     defaultEncryption: function () {
@@ -80,17 +80,21 @@ export default defineComponent({
       chrome.runtime.sendMessage({ action: service });
     },
     async backupLogout() {
-      try {
-        await fetch("https://api.dropboxapi.com/2/auth/token/revoke", {
-          method: "POST",
-          headers: {
-            Authorization: "Bearer " + UserSettings.items.dropboxToken,
-          },
-        });
-      } catch {
-        // ignore network error on revoke
+      await UserSettings.updateItems();
+      const token = UserSettings.items.dropboxToken;
+      if (token) {
+        try {
+          await fetch("https://api.dropboxapi.com/2/auth/token/revoke", {
+            method: "POST",
+            headers: {
+              Authorization: "Bearer " + token,
+            },
+          });
+        } catch {
+          // ignore network error on revoke
+        }
       }
-      UserSettings.removeItem(`${service}Token`);
+      await UserSettings.removeItem(`${service}Token`);
       useBackupStore().setToken({ service, value: false });
       useStyleStore().hideInfo();
     },
@@ -109,7 +113,7 @@ export default defineComponent({
         notificationStore.alert(
           chrome.i18n.getMessage("token_revoked", ["Dropbox"])
         );
-        UserSettings.removeItem("dropboxToken");
+        await UserSettings.removeItem("dropboxRevoked");
         useBackupStore().setToken({ service, value: false });
       } else {
         notificationStore.alert(this.i18n.updateFailure);
@@ -121,6 +125,7 @@ export default defineComponent({
     },
   },
   mounted: async function () {
+    await UserSettings.updateItems();
     if (this.backupToken) {
       this.email = await this.getUser();
     }

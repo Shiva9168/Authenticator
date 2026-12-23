@@ -38,7 +38,7 @@
             v-bind:placeholder="i18n.issuer"
             type="text"
             v-model="entry.issuer"
-            v-on:change="entry.update()"
+            v-on:change="saveEntryEdit(entry)"
             v-on:click.stop
           />
         </div>
@@ -50,7 +50,7 @@
             v-bind:placeholder="i18n.accountName"
             type="text"
             v-model="entry.account"
-            v-on:change="entry.update()"
+            v-on:change="saveEntryEdit(entry)"
             v-on:click.stop
           />
         </div>
@@ -207,7 +207,11 @@ import * as QRGen from "qrcode-generator";
 import { OTPEntry, OTPType, CodeState, OTPAlgorithm } from "../../models/otp";
 import { UserSettings } from "../../models/settings";
 import { EntryStorage } from "../../models/storage";
-import { getCurrentTab, okToInjectContentScript } from "../../utils";
+import {
+  getCurrentTab,
+  injectContentScript,
+  okToInjectContentScript,
+} from "../../utils";
 import { useAccountsStore } from "../../store/Accounts";
 import { useStyleStore } from "../../store/Style";
 import { useMenuStore } from "../../store/Menu";
@@ -395,6 +399,10 @@ export default defineComponent({
 
       return new Array(entry.digits).fill("\u2022").join("");
     },
+    async saveEntryEdit(entry: OTPEntry) {
+      await entry.update();
+      await useAccountsStore().refreshExports();
+    },
     async removeEntry(entry: OTPEntry) {
       if (await useNotificationStore().confirm(this.i18n.confirm_delete)) {
         await entry.delete();
@@ -406,8 +414,14 @@ export default defineComponent({
       const accountsStore = useAccountsStore();
       accountsStore.pinEntry(entry);
       await EntryStorage.set(accountsStore.entries as OTPEntry[]);
-      const codesEl = document.getElementById("codes") as HTMLDivElement;
-      codesEl.scrollTop = 0;
+      const shellEl = document.querySelector<HTMLElement>(".shell-content");
+      if (shellEl) {
+        shellEl.scrollTop = 0;
+      }
+      const codesEl = document.getElementById("codes");
+      if (codesEl) {
+        codesEl.scrollTop = 0;
+      }
     },
     showQr(entry: OTPEntry) {
       useQrStore().setQr(getQrUrl(entry));
@@ -457,9 +471,9 @@ export default defineComponent({
             }
 
             if (menuStore.useAutofill) {
-              await insertContentScript();
               const tab = await getCurrentTab();
-              if (tab && tab.id) {
+              if (tab && okToInjectContentScript(tab)) {
+                await injectContentScript(tab.id);
                 chrome.tabs.sendMessage(tab.id, {
                   action: "pastecode",
                   code: entry.code,
@@ -478,12 +492,12 @@ export default defineComponent({
             }
 
             if (!copied) {
-              const lastActiveElement = document.activeElement as HTMLElement;
+              const lastActiveElement = document.activeElement as HTMLElement | null;
               codeClipboard.value = entry.code;
               codeClipboard.focus();
               codeClipboard.select();
               document.execCommand("Copy");
-              lastActiveElement.focus();
+              lastActiveElement?.focus();
             }
 
             this.justCopied = true;
@@ -569,19 +583,5 @@ function getQrUrl(entry: OTPEntry) {
   qr.addData(otpauth);
   qr.make();
   return qr.createDataURL(5);
-}
-
-async function insertContentScript() {
-  const tab = await getCurrentTab();
-  if (okToInjectContentScript(tab)) {
-    await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      files: ["/dist/content.js"],
-    });
-    await chrome.scripting.insertCSS({
-      target: { tabId: tab.id },
-      files: ["/css/content.css"],
-    });
-  }
 }
 </script>

@@ -1,5 +1,6 @@
 import { getCredentials } from "./credentials";
 import { Encryption } from "./encryption";
+import { isV4Envelope } from "./crypto-v4";
 import { UserSettings } from "./settings";
 import { EntryStorage } from "./storage";
 
@@ -22,7 +23,8 @@ async function fetchWithTimeout(
 export class Dropbox implements BackupProvider {
   private async getToken() {
     await UserSettings.updateItems();
-    return UserSettings.items.dropboxToken || "";
+    const token = UserSettings.items.dropboxToken || "";
+    return isV4Envelope(token) ? "" : token;
   }
 
   async upload(encryption: Encryption): Promise<boolean> {
@@ -98,7 +100,7 @@ export class Dropbox implements BackupProvider {
         UserSettings.items.dropboxToken = undefined;
         UserSettings.items.dropboxRevoked = true;
         await UserSettings.commitItems();
-        return "Error: Response was 401. You will be logged out the next time you open Authenticator.";
+        return "Error: Response was 401. You will be logged out the next time you open AuthCycle.";
       }
 
       const res = await response.json();
@@ -117,6 +119,12 @@ export class Dropbox implements BackupProvider {
 export class Drive implements BackupProvider {
   private async getToken() {
     await UserSettings.updateItems();
+    if (
+      typeof UserSettings.items.driveToken === "string" &&
+      isV4Envelope(UserSettings.items.driveToken)
+    ) {
+      return undefined;
+    }
 
     let needsRefresh = !UserSettings.items.driveToken;
     if (!needsRefresh) {
@@ -389,7 +397,7 @@ export class Drive implements BackupProvider {
       if (response.status === 401) {
         UserSettings.items.driveToken = undefined;
         await UserSettings.commitItems();
-        return "Error: Response was 401. You will be logged out the next time you open Authenticator.";
+        return "Error: Response was 401. You will be logged out the next time you open AuthCycle.";
       }
 
       const res = await response.json();
@@ -409,6 +417,12 @@ export class Drive implements BackupProvider {
 export class OneDrive implements BackupProvider {
   private async getToken() {
     await UserSettings.updateItems();
+    if (
+      typeof UserSettings.items.oneDriveToken === "string" &&
+      isV4Envelope(UserSettings.items.oneDriveToken)
+    ) {
+      return undefined;
+    }
 
     let needsRefresh = !UserSettings.items.oneDriveToken;
     if (!needsRefresh) {
@@ -553,7 +567,7 @@ export class OneDrive implements BackupProvider {
       if (response.status === 401) {
         UserSettings.items.oneDriveToken = undefined;
         await UserSettings.commitItems();
-        return "Error: Response was 401. You will be logged out the next time you open Authenticator.";
+        return "Error: Response was 401. You will be logged out the next time you open AuthCycle.";
       }
 
       const res = await response.json();

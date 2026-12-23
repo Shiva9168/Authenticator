@@ -13,9 +13,9 @@ export const useBackupStore = defineStore("backup", {
   actions: {
     async init() {
       await UserSettings.updateItems();
-      this.dropboxEncrypted = UserSettings.items.dropboxEncrypted === true;
-      this.driveEncrypted = UserSettings.items.driveEncrypted === true;
-      this.oneDriveEncrypted = UserSettings.items.oneDriveEncrypted === true;
+      this.dropboxEncrypted = UserSettings.items.dropboxEncrypted !== false;
+      this.driveEncrypted = UserSettings.items.driveEncrypted !== false;
+      this.oneDriveEncrypted = UserSettings.items.oneDriveEncrypted !== false;
       this.dropboxToken = Boolean(UserSettings.items.dropboxToken);
       this.driveToken = Boolean(UserSettings.items.driveToken);
       this.oneDriveToken = Boolean(UserSettings.items.oneDriveToken);

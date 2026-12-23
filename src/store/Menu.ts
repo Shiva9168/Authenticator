@@ -2,6 +2,7 @@ import { nextTick } from "vue";
 import { defineStore } from "pinia";
 import { UserSettings } from "../models/settings";
 import { ManagedStorage } from "../models/storage";
+import { resolveTheme } from "../utils";
 
 function normalizePopupWidth(rawWidth?: number): number {
   const num = Number(rawWidth);
@@ -23,22 +24,10 @@ function resizePopup(zoom: number, popupWidth = 360) {
 }
 
 function normalizeTheme(rawTheme?: string): string {
-  if (rawTheme === "darknp") {
-    return "graphite";
+  if (rawTheme === "auto") {
+    return "auto";
   }
-  if (
-    rawTheme === "dark" ||
-    rawTheme === "graphite" ||
-    rawTheme === "normal" ||
-    rawTheme === "auto" ||
-    rawTheme === "accessibility"
-  ) {
-    return rawTheme;
-  }
-  if (rawTheme === "simple" || rawTheme === "flat" || rawTheme === "compact") {
-    return "normal";
-  }
-  return "dark";
+  return resolveTheme(rawTheme);
 }
 
 function normalizeAvatarStyle(raw?: string): "monochrome" | "colored" {

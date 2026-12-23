@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 
 let notificationTimer: ReturnType<typeof setTimeout> | null = null;
 let notificationFadeTimer: ReturnType<typeof setTimeout> | null = null;
+let infoFadeTimer: ReturnType<typeof setTimeout> | null = null;
 
 export const useStyleStore = defineStore("style", {
   state: () => ({
@@ -59,6 +60,10 @@ export const useStyleStore = defineStore("style", {
       this.style.originY = "50%";
     },
     showInfo(noAnimate?: boolean, event?: MouseEvent) {
+      if (infoFadeTimer) {
+        clearTimeout(infoFadeTimer);
+        infoFadeTimer = null;
+      }
       this.setInfoOrigin(event);
       if (noAnimate) {
         this.style.show = true;
@@ -68,14 +73,18 @@ export const useStyleStore = defineStore("style", {
       }
     },
     hideInfo(noAnimate?: boolean) {
+      if (infoFadeTimer) {
+        clearTimeout(infoFadeTimer);
+      }
       if (noAnimate) {
         this.style.show = false;
       } else {
         this.style.fadein = false;
         this.style.fadeout = true;
       }
-      setTimeout(() => {
+      infoFadeTimer = setTimeout(() => {
         this.style.fadeout = false;
+        infoFadeTimer = null;
       }, 200);
     },
     showQr() {

@@ -7,34 +7,7 @@ import CommonComponents from "./components/common/index";
 import { loadI18nMessages } from "./store/i18n";
 import { useMenuStore } from "./store/Menu";
 import { usePermissionsStore } from "./store/Permissions";
-
-function applyDocumentTheme(theme: string) {
-  const systemDark =
-    typeof window !== "undefined" &&
-    window.matchMedia?.("(prefers-color-scheme: dark)").matches;
-  const resolved =
-    theme === "auto"
-      ? systemDark
-        ? "dark"
-        : "normal"
-      : theme === "dark" ||
-        theme === "graphite" ||
-        theme === "normal" ||
-        theme === "accessibility"
-      ? theme
-      : theme === "darknp"
-      ? "graphite"
-      : "dark";
-
-  const root = document.documentElement;
-  root.classList.remove(
-    "theme-dark",
-    "theme-graphite",
-    "theme-normal",
-    "theme-accessibility"
-  );
-  root.classList.add(`theme-${resolved}`);
-}
+import { applyDocumentTheme } from "./utils";
 
 async function init() {
   const i18n = await loadI18nMessages();
@@ -58,10 +31,12 @@ async function init() {
   app.mount("#app");
 
   try {
-    document.title = i18n.extName;
+    document.title = i18n.extShortName;
   } catch (e) {
     console.error(e);
   }
 }
 
-init();
+if (typeof document !== "undefined" && document.getElementById("app")) {
+  void init();
+}

@@ -183,8 +183,8 @@ async function removePermission(permissionId: string): Promise<void> {
           return;
         }
       }
+      resolve();
     });
-    setTimeout(resolve, 100);
   });
 }
 

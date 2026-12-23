@@ -38,7 +38,7 @@ function constantTimeEqual(a: Uint8Array, b: Uint8Array): boolean {
   return diff === 0;
 }
 
-async function hashArgon2id(
+export async function hashArgon2id(
   value: string,
   salt: string | Uint8Array
 ): Promise<string> {
@@ -54,7 +54,7 @@ async function hashArgon2id(
   )}$${toBase64NoPad(derived)}`;
 }
 
-async function verifyArgon2id(
+export async function verifyArgon2id(
   encoded: string,
   value: string
 ): Promise<boolean> {
@@ -81,36 +81,41 @@ async function verifyArgon2id(
   return constantTimeEqual(derived, expectedHash);
 }
 
-const workerScope = (self as unknown) as {
-  addEventListener: typeof self.addEventListener;
-  postMessage(message: unknown): void;
-};
+if (
+  typeof self !== "undefined" &&
+  typeof self.addEventListener === "function"
+) {
+  const workerScope = (self as unknown) as {
+    addEventListener: typeof self.addEventListener;
+    postMessage(message: unknown): void;
+  };
 
-workerScope.addEventListener("message", (event: MessageEvent) => {
-  const message = event.data;
-  if (!message || typeof message !== "object") {
-    return;
-  }
+  workerScope.addEventListener("message", (event: MessageEvent) => {
+    const message = event.data;
+    if (!message || typeof message !== "object") {
+      return;
+    }
 
-  const requestId = message.requestId;
+    const requestId = message.requestId;
 
-  if (message.action === "hash") {
-    hashArgon2id(message.value, message.salt)
-      .then((hash) => {
-        workerScope.postMessage({ requestId, response: hash });
-      })
-      .catch((error) => {
-        console.error("Argon hash failed", error);
-        workerScope.postMessage({ requestId, response: undefined });
-      });
-  } else if (message.action === "verify") {
-    verifyArgon2id(message.hash, message.value)
-      .then((result) => {
-        workerScope.postMessage({ requestId, response: result });
-      })
-      .catch((error) => {
-        console.error("Argon verify failed", error);
-        workerScope.postMessage({ requestId, response: false });
-      });
-  }
-});
+    if (message.action === "hash") {
+      hashArgon2id(message.value, message.salt)
+        .then((hash) => {
+          workerScope.postMessage({ requestId, response: hash });
+        })
+        .catch((error) => {
+          console.error("Argon hash failed", error);
+          workerScope.postMessage({ requestId, response: undefined });
+        });
+    } else if (message.action === "verify") {
+      verifyArgon2id(message.hash, message.value)
+        .then((result) => {
+          workerScope.postMessage({ requestId, response: result });
+        })
+        .catch((error) => {
+          console.error("Argon verify failed", error);
+          workerScope.postMessage({ requestId, response: false });
+        });
+    }
+  });
+}

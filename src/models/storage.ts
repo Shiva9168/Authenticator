@@ -336,63 +336,33 @@ export class EntryStorage {
   }
 
   static async backupGetExport(encryption: Encryption, encrypted?: boolean) {
-    const _data = await BrowserStorage.get();
-    for (const hash of Object.keys(_data)) {
-      if (
-        hash === "UserSettings" ||
-        (_data[hash] as { dataType: string }).dataType === "Key" ||
-        !this.isValidEntry(_data, hash)
-      ) {
-        delete _data[hash];
-        continue;
-      }
-
-      const entry = _data[hash];
-
-      // TODO: fix this
-      if (entry.dataType === "EncOTPStorage") {
-        continue;
-      }
-
-      // remove unnecessary fields
-      if (
-        !(entry.type === OTPType[OTPType.hotp]) &&
-        !(entry.type === OTPType[OTPType.hhex])
-      ) {
-        delete entry.counter;
-      }
-
-      if (entry.period === 30) {
-        delete entry.period;
-      }
-
-      if (!entry.issuer) {
-        delete entry.issuer;
-      }
-
-      if (!entry.account) {
-        delete entry.account;
-      }
-
-      if (entry.digits === 6) {
-        delete entry.digits;
-      }
-
-      if (entry.algorithm === OTPAlgorithm[OTPAlgorithm.SHA1]) {
-        delete entry.algorithm;
-      }
-
-      delete entry.pinned;
-
-      if (!encrypted) {
-        // we need correct hash
-        if (hash !== entry.hash) {
-          _data[entry.hash] = entry;
-          delete _data[hash];
-        }
-      }
-    }
+    const entries = await EntryStorage.get();
     if (encryption.getEncryptionStatus()) {
+      await Promise.all(
+        entries.map((entry) => entry.applyEncryption(encryption))
+      );
+    }
+
+    const exportEntries: OTPEntry[] = [];
+    for (const entry of entries) {
+      if (!entry.secret) {
+        continue;
+      }
+      if (encrypted && encryption.getEncryptionStatus()) {
+        entry.changeEncryption(encryption);
+      }
+      exportEntries.push(entry);
+    }
+
+    const exportResult = await EntryStorage.getExport(exportEntries, encrypted);
+    const _data: { [hash: string]: OTPStorage | Key } =
+      exportResult &&
+      typeof exportResult === "object" &&
+      !(exportResult instanceof Error)
+        ? (exportResult as { [hash: string]: OTPStorage })
+        : {};
+
+    if (encrypted && encryption.getEncryptionStatus()) {
       const keys = await BrowserStorage.getKeys();
       if (isOldKey(keys)) {
         Object.assign(_data, { key: keys });
@@ -496,13 +466,9 @@ export class EntryStorage {
       }
 
       // not a valid / old hash
-      if (
-        !/^[a-f0-9]{8}-?[a-f0-9]{4}-?4[a-f0-9]{3}-?[89ab][a-f0-9]{3}-?[a-f0-9]{12}$/.test(
-          hash
-        )
-      ) {
+      const uuidRe = /^[a-f0-9]{8}-?[a-f0-9]{4}-?4[a-f0-9]{3}-?[89ab][a-f0-9]{3}-?[a-f0-9]{12}$/i;
+      if (!uuidRe.test(entryData.hash)) {
         entryData.hash = crypto.randomUUID();
-        delete data[hash];
       }
 
       if (!entryData.issuer || !entryData.issuer.trim()) {

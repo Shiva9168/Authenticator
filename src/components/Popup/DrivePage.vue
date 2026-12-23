@@ -49,7 +49,7 @@ export default defineComponent({
     };
   },
   created() {
-    UserSettings.updateItems();
+    void UserSettings.updateItems();
   },
   computed: {
     defaultEncryption: function () {
@@ -81,21 +81,24 @@ export default defineComponent({
       chrome.runtime.sendMessage({ action: service });
     },
     async backupLogout() {
-      try {
-        await fetch(
-          "https://accounts.google.com/o/oauth2/revoke?token=" +
-            UserSettings.items.driveToken,
-          { method: "POST" }
-        );
-      } catch {
-        // ignore network error on revoke
+      await UserSettings.updateItems();
+      const token = UserSettings.items.driveToken;
+      if (token) {
+        try {
+          await fetch(
+            "https://accounts.google.com/o/oauth2/revoke?token=" +
+              encodeURIComponent(token),
+            { method: "POST" }
+          );
+        } catch {
+          // ignore network error on revoke
+        }
+        if (isChrome) {
+          await chrome.identity.removeCachedAuthToken({ token });
+        }
       }
-      if (isChrome && UserSettings.items.driveToken) {
-        await chrome.identity.removeCachedAuthToken({
-          token: UserSettings.items.driveToken,
-        });
-      }
-      UserSettings.removeItem("driveToken");
+      await UserSettings.removeItem("driveToken");
+      await UserSettings.removeItem("driveRefreshToken");
       useBackupStore().setToken({ service, value: false });
       useStyleStore().hideInfo();
     },
@@ -114,7 +117,7 @@ export default defineComponent({
         notificationStore.alert(
           chrome.i18n.getMessage("token_revoked", ["Google Drive"])
         );
-        UserSettings.removeItem("driveRevoked");
+        await UserSettings.removeItem("driveRevoked");
         useBackupStore().setToken({ service, value: false });
       } else {
         notificationStore.alert(this.i18n.updateFailure);
@@ -126,6 +129,7 @@ export default defineComponent({
     },
   },
   mounted: async function () {
+    await UserSettings.updateItems();
     if (this.backupToken) {
       this.email = await this.getUser();
     }

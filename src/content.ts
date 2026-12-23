@@ -114,8 +114,7 @@ if (!document.getElementById("__ga_grayLayout__")) {
         break;
     }
 
-    // https://stackoverflow.com/a/56483156
-    return true;
+    return false;
   });
 }
 
@@ -232,6 +231,10 @@ function grayLayoutUp(event: MouseEvent) {
   const captureBoxWidth = Math.abs(captureBoxPositionLeft - event.clientX) - 1;
   const captureBoxHeight = Math.abs(captureBoxPositionTop - event.clientY) - 1;
 
+  if (captureBoxWidth < 1 || captureBoxHeight < 1) {
+    return false;
+  }
+
   // make sure captureBox and grayLayout is hidden
   setTimeout(() => {
     chrome.runtime.sendMessage({
@@ -254,6 +257,9 @@ async function qrDecode(
   width: number,
   height: number
 ) {
+  if (width < 1 || height < 1) {
+    return;
+  }
   const canvas = document.getElementById(
     "__ga_qrCanvas__"
   ) as HTMLCanvasElement;
@@ -307,10 +313,12 @@ async function qrDecode(
           qrRes = text.result;
         }
 
-        chrome.runtime.sendMessage({
-          action: "getTotp",
-          info: qrRes,
-        });
+        if (qrRes) {
+          chrome.runtime.sendMessage({
+            action: "getTotp",
+            info: qrRes,
+          });
+        }
       };
       qrReader.decode(imageData);
     }

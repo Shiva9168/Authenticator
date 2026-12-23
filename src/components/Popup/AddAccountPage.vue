@@ -87,7 +87,7 @@ export default defineComponent({
       if (!this.secretTouched) {
         return "";
       }
-      const clean = this.newAccount.secret.replace(/ /g, "");
+      const clean = this.newAccount.secret.replace(/\s+/g, "");
       if (!clean || clean.length < 16) {
         return this.i18n.errorsecret;
       }
@@ -104,7 +104,7 @@ export default defineComponent({
       const styleStore = useStyleStore();
 
       this.secretTouched = true;
-      this.newAccount.secret = this.newAccount.secret.replace(/ /g, "");
+      this.newAccount.secret = this.newAccount.secret.replace(/\s+/g, "");
 
       if (this.newAccount.secret.length < 16) {
         notificationStore.ephermalMessage(this.i18n.errorsecret);
@@ -174,11 +174,17 @@ export default defineComponent({
         styleStore.toggleEdit();
       }
 
+      const shell = document.querySelector<HTMLElement>(".shell-content");
       const codes = document.getElementById("codes");
-      if (codes) {
+      if (shell || codes) {
         // wait vue apply changes to dom
         setTimeout(() => {
-          codes.scrollTop = 0;
+          if (shell) {
+            shell.scrollTop = 0;
+          }
+          if (codes) {
+            codes.scrollTop = 0;
+          }
         }, 0);
       }
       return;

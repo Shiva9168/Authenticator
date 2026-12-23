@@ -205,6 +205,71 @@ export function getNextDefaultIssuer(
   return `${base}${n}`;
 }
 
+export function resolveTheme(rawTheme?: string): string {
+  if (rawTheme === "darknp") {
+    return "graphite";
+  }
+  if (rawTheme === "auto") {
+    const systemDark =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+    return systemDark ? "dark" : "normal";
+  }
+  if (
+    rawTheme === "dark" ||
+    rawTheme === "graphite" ||
+    rawTheme === "normal" ||
+    rawTheme === "accessibility"
+  ) {
+    return rawTheme;
+  }
+  if (rawTheme === "simple" || rawTheme === "flat" || rawTheme === "compact") {
+    return "normal";
+  }
+  return "dark";
+}
+
+export function applyDocumentTheme(rawTheme?: string): void {
+  if (typeof document === "undefined") {
+    return;
+  }
+  const resolved = resolveTheme(rawTheme);
+  const root = document.documentElement;
+  root.classList.remove(
+    "theme-dark",
+    "theme-graphite",
+    "theme-normal",
+    "theme-accessibility"
+  );
+  root.classList.add(`theme-${resolved}`);
+}
+
+export async function injectContentScript(tabId: number): Promise<void> {
+  await chrome.scripting.executeScript({
+    target: { tabId },
+    files: ["/dist/content.js"],
+  });
+  await chrome.scripting.insertCSS({
+    target: { tabId },
+    files: ["/css/content.css"],
+  });
+}
+
+export async function startTabQrCapture(
+  tab: TabWithIdAndURL
+): Promise<boolean> {
+  await injectContentScript(tab.id);
+  if (chrome.storage?.session?.set) {
+    await chrome.storage.session.set({ captureTabId: tab.id });
+  }
+  chrome.runtime.sendMessage({ action: "updateContentTab", data: tab });
+  return new Promise((resolve) => {
+    chrome.tabs.sendMessage(tab.id, { action: "capture" }, (result) => {
+      resolve(result === "beginCapture");
+    });
+  });
+}
+
 /**
  * Adds a subtle rubber-band overscroll bounce on wheel at scroll boundaries
  * by translating the inner content element so the scroll container clip stays fixed.
