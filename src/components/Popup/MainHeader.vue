@@ -71,7 +71,11 @@
 <script lang="ts">
 import { defineComponent } from "vue";
 import { mapState } from "pinia";
-import { getCurrentTab, okToInjectContentScript } from "../../utils";
+import {
+  getCurrentTab,
+  okToInjectContentScript,
+  startTabQrCapture,
+} from "../../utils";
 import { useStyleStore } from "../../store/Style";
 import { useAccountsStore } from "../../store/Accounts";
 import { useBackupStore } from "../../store/Backup";
@@ -105,7 +109,7 @@ export default defineComponent({
       if (this.activeTab === "settings") {
         return this.i18n.settings;
       }
-      return this.i18n.extName;
+      return this.i18n.extShortName;
     },
   },
   methods: {
@@ -188,24 +192,12 @@ export default defineComponent({
       }
 
       try {
-        await chrome.scripting.executeScript({
-          target: { tabId: tab.id },
-          files: ["/dist/content.js"],
-        });
-        await chrome.scripting.insertCSS({
-          target: { tabId: tab.id },
-          files: ["/css/content.css"],
-        });
-
-        await chrome.storage.session.set({ captureTabId: tab.id });
-        chrome.runtime.sendMessage({ action: "updateContentTab", data: tab });
-        chrome.tabs.sendMessage(tab.id, { action: "capture" }, (result) => {
-          if (result !== "beginCapture") {
-            notificationStore.alert(this.i18n.capture_failed);
-          } else {
-            window.close();
-          }
-        });
+        const started = await startTabQrCapture(tab);
+        if (!started) {
+          notificationStore.alert(this.i18n.capture_failed);
+        } else {
+          window.close();
+        }
       } catch {
         notificationStore.alert(
           this.i18n.capture_unsupported_url || this.i18n.capture_failed

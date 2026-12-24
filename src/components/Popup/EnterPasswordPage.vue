@@ -4,7 +4,7 @@
       <div class="lock-badge" aria-hidden="true">
         <IconLock />
       </div>
-      <h2 class="lock-title">{{ i18n.extName }}</h2>
+      <h2 class="lock-title">{{ i18n.extShortName }}</h2>
       <p class="lock-subtitle">{{ i18n.passphrase_info }}</p>
       <a-text-input
         type="password"
