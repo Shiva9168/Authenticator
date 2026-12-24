@@ -79,7 +79,10 @@
           </span>
         </span>
       </a-button>
-      <a-button @click="showInfo('OneDrivePage')">
+      <a-button
+        v-if="features.oneDriveBackup"
+        @click="showInfo('OneDrivePage')"
+      >
         <span class="cloud-row">
           <span class="cloud-name">OneDrive</span>
           <span class="status-pill" :class="{ connected: oneDriveConnected }">
@@ -101,6 +104,7 @@
 <script lang="ts">
 import { defineComponent } from "vue";
 import { isSafari } from "../../browser";
+import { FEATURES } from "../../config/features";
 import { useAccountsStore } from "../../store/Accounts";
 import { useMenuStore } from "../../store/Menu";
 import { useStyleStore } from "../../store/Style";
@@ -119,11 +123,23 @@ export default defineComponent({
     const key = accountsStore.keys;
 
     return {
+      features: FEATURES,
       unsupportedAccounts: hasUnsupportedAccounts(exportData),
       exportFile: getBackupFile(exportData),
       exportEncryptedFile: getBackupFile(exportEncData, key),
       exportOneLineOtpAuthFile: getOneLineOtpBackupFile(exportData),
     };
+  },
+  beforeUnmount() {
+    for (const url of [
+      this.exportFile,
+      this.exportEncryptedFile,
+      this.exportOneLineOtpAuthFile,
+    ]) {
+      if (url.startsWith("blob:")) {
+        URL.revokeObjectURL(url);
+      }
+    }
   },
   computed: {
     defaultEncryption: function () {
@@ -245,10 +261,8 @@ function getBackupFile(
   entryData: { [hash: string]: RawOTPStorage },
   key?: Object
 ) {
-  if (key) {
-    Object.assign(entryData, { key: key });
-  }
-  let json = JSON.stringify(entryData, null, 2);
+  const payload = key ? { ...entryData, key } : { ...entryData };
+  let json = JSON.stringify(payload, null, 2);
   // for windows notepad
   json = json.replace(/\n/g, "\r\n");
   return downloadFileUrlBuilder(json);
@@ -258,15 +272,15 @@ function getOneLineOtpBackupFile(entryData: { [hash: string]: RawOTPStorage }) {
   const otpAuthLines: string[] = [];
   for (const hash of Object.keys(entryData)) {
     const otpStorage = entryData[hash];
-    if (otpStorage.issuer) {
-      otpStorage.issuer = removeUnsafeData(otpStorage.issuer);
-    }
-    if (otpStorage.account) {
-      otpStorage.account = removeUnsafeData(otpStorage.account);
-    }
-    const label = otpStorage.issuer
-      ? otpStorage.issuer + ":" + (otpStorage.account || "")
-      : otpStorage.account || "";
+    const encodedIssuer = otpStorage.issuer
+      ? removeUnsafeData(otpStorage.issuer)
+      : "";
+    const encodedAccount = otpStorage.account
+      ? removeUnsafeData(otpStorage.account)
+      : "";
+    const label = encodedIssuer
+      ? encodedIssuer + ":" + encodedAccount
+      : encodedAccount;
     let type = "";
     if (otpStorage.type === "totp" || otpStorage.type === "hex") {
       type = "totp";
@@ -283,7 +297,7 @@ function getOneLineOtpBackupFile(entryData: { [hash: string]: RawOTPStorage }) {
       label +
       "?secret=" +
       otpStorage.secret +
-      (otpStorage.issuer ? "&issuer=" + otpStorage.issuer : "") +
+      (encodedIssuer ? "&issuer=" + encodedIssuer : "") +
       (type === "hotp" ? "&counter=" + otpStorage.counter : "") +
       (type === "totp" && otpStorage.period
         ? "&period=" + otpStorage.period

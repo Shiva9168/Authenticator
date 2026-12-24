@@ -60,11 +60,32 @@ try {
 run(`${bin("eslint")} . --ext .js,.ts`);
 
 try {
-  const creds = fs
-    .readFileSync(path.join(rootDir, "src/models/credentials.ts"), "utf8")
-    .replace(/\r?\n/g, "");
-  const credRegex = /^.*".+".*".+".*".+".*".+".*".+".*$/;
-  if (!credRegex.test(creds)) {
+  const creds = fs.readFileSync(
+    path.join(rootDir, "src/models/credentials.ts"),
+    "utf8"
+  );
+  const featuresSrc = fs.readFileSync(
+    path.join(rootDir, "src/config/features.ts"),
+    "utf8"
+  );
+  const oneDriveEnabled = /oneDriveBackup\s*:\s*true/.test(featuresSrc);
+  const hasField = (section, key) => {
+    const sectionMatch = creds.match(
+      new RegExp(`${section}\\s*:\\s*\\{([\\s\\S]*?)\\}`)
+    );
+    if (!sectionMatch) {
+      return false;
+    }
+    return new RegExp(`${key}\\s*:\\s*"[^"]+"`).test(sectionMatch[1]);
+  };
+  const ok =
+    hasField("drive", "client_id") &&
+    hasField("drive", "client_secret") &&
+    hasField("dropbox", "client_id") &&
+    (!oneDriveEnabled ||
+      (hasField("onedrive", "client_id") &&
+        hasField("onedrive", "client_secret")));
+  if (!ok) {
     if (platform === "prod") {
       console.error("\x1b[33mError: Missing info in credentials.ts\x1b[0m");
       process.exit(1);
