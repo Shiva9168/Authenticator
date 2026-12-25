@@ -60,6 +60,18 @@ describe("KeyUtilities OTP Generation", () => {
     );
     expect(code).to.match(/^\d{8}$/);
   });
+
+  it("rejects invalid Base32 characters, malformed padding, and invalid periods", () => {
+    expect(() =>
+      KeyUtilities.generate(OTPType.totp, "INVALID!SECRET", 0, 30)
+    ).to.throw("Invalid Base32 string");
+    expect(() =>
+      KeyUtilities.generate(OTPType.totp, "JBSW=3DP", 0, 30)
+    ).to.throw("Invalid Base32 string");
+    expect(() =>
+      KeyUtilities.generate(OTPType.totp, "JBSWY3DPEHPK3PXP", 0, 0)
+    ).to.throw("Invalid OTP period");
+  });
 });
 
 describe("Default Issuer Auto-Numbering", () => {

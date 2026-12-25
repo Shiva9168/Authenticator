@@ -15,6 +15,7 @@
     "src/models/key-utilities.ts",
     "src/models/migration.ts",
     "src/models/otp.ts",
+    "src/models/otpauth.ts",
     "src/models/settings.ts",
     "src/models/storage.ts",
     "src/models/backup.ts",

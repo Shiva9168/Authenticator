@@ -65,32 +65,50 @@ async function runTests() {
   // by setting this env var, console logging works for both components and testing
   if (process.env.ENABLE_CONSOLE) {
     mochaPage.on("console", consoleMessage => console.log(consoleMessage.text()));
-    mochaPage.on("pageerror", err => console.error("PAGEERROR:", err.message));
   }
+
+  const pageErrors: string[] = [];
+  mochaPage.on("pageerror", err => {
+    console.error("PAGEERROR:", err.message);
+    pageErrors.push(err.message);
+  });
 
   await mochaPage.goto(`${extOrigin}/view/test.html`);
 
   const results: {
     testResults: MochaTestResults;
-  } = await mochaPage.evaluate(() => {
-    return new Promise((resolve: (value: {
-    testResults: MochaTestResults;
-  }) => void) => {
-      window.addEventListener("testsComplete", () => {
-        resolve({
-          testResults: window.__mocha_test_results__,
+  } = await Promise.race([
+    mochaPage.evaluate(() => {
+      return new Promise((resolve: (value: {
+        testResults: MochaTestResults;
+      }) => void) => {
+        window.addEventListener("testsComplete", () => {
+          resolve({
+            testResults: window.__mocha_test_results__,
+          });
         });
+
+        if (window.__mocha_test_results__?.completed) {
+          resolve({
+            testResults: window.__mocha_test_results__,
+          });
+        }
       });
+    }),
+    new Promise<never>((_resolve, reject) => {
+      setTimeout(() => {
+        reject(
+          new Error(
+            pageErrors.length
+              ? `Test page error: ${pageErrors.join("; ")}`
+              : "Timed out waiting for Mocha testsComplete event"
+          )
+        );
+      }, 60000);
+    }),
+  ]);
 
-      if (window.__mocha_test_results__?.completed) {
-        resolve({
-          testResults: window.__mocha_test_results__,
-        });
-      }
-    });
-  });
-
-  let failedTest = false;
+  let failedTest = pageErrors.length > 0;
   let display: TestDisplay = {};
   if (results?.testResults.tests) {
     for (const test of results.testResults.tests) {

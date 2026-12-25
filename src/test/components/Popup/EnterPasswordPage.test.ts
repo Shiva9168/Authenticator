@@ -1,5 +1,6 @@
 import "mocha";
 import * as chai from "chai";
+import { expect } from "chai";
 import * as sinon from "sinon";
 import * as sinonChai from "sinon-chai";
 
@@ -52,7 +53,7 @@ describe("EnterPasswordPage", () => {
   it("should apply password when button is clicked", async () => {
     const wrapper = mountPage();
     const passwordInput = wrapper.find("input");
-    const passwordButton = wrapper.find("button");
+    const passwordButton = wrapper.find("button.button-primary");
 
     await passwordInput.setValue("somePassword");
     await passwordButton.trigger("click");
@@ -82,6 +83,18 @@ describe("EnterPasswordPage", () => {
 
     errorText.isVisible().should.be.false;
     wrapper.unmount();
+  });
+
+  it("should toggle password visibility via eye button", async () => {
+    const wrapper = mountPage();
+    const passwordInput = wrapper.find("input");
+    const toggleBtn = wrapper.find("button.password-toggle-btn");
+
+    expect(passwordInput.attributes("type")).to.equal("password");
+    await toggleBtn.trigger("click");
+    expect(passwordInput.attributes("type")).to.equal("text");
+    await toggleBtn.trigger("click");
+    expect(passwordInput.attributes("type")).to.equal("password");
   });
 
   context("Incorrect password was entered", () => {

@@ -34,4 +34,26 @@ describe("Vault Lock Security Boundary", () => {
     expect(store.exportData).to.deep.equal({});
     expect(store.exportEncData).to.deep.equal({});
   });
+
+  it("pins by entry hash regardless of stale index and reorders within pinned/unpinned groups", () => {
+    const store = useAccountsStore();
+    const a = { hash: "a", index: 5, pinned: true } as OTPEntryInterface;
+    const b = { hash: "b", index: 9, pinned: false } as OTPEntryInterface;
+    const c = { hash: "c", index: 12, pinned: false } as OTPEntryInterface;
+    store.entries = [b, a, c];
+
+    // sortedEntries is [a (pinned), b (unpinned), c (unpinned)]
+    store.moveSortedEntry({ from: 2, to: 1 });
+    expect(store.entries.map((e) => e.hash)).to.deep.equal(["a", "c", "b"]);
+    expect(store.entries.map((e) => e.index)).to.deep.equal([0, 1, 2]);
+
+    // Cross-group drag between pinned (0) and unpinned (1) is ignored
+    store.moveSortedEntry({ from: 1, to: 0 });
+    expect(store.entries.map((e) => e.hash)).to.deep.equal(["a", "c", "b"]);
+
+    // pinEntry matches by hash even when entry.index doesn't match array index
+    b.index = 99;
+    store.pinEntry(b);
+    expect(b.pinned).to.equal(true);
+  });
 });
