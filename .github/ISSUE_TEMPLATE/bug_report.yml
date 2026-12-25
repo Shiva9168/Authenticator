@@ -1,5 +1,5 @@
 name: Bug Report
-description: Report a bug in Authenticator
+description: Report a bug in AuthCycle
 labels:
   - bug
   - unconfirmed
@@ -8,7 +8,7 @@ body:
     attributes:
       value: |
         Do not use this form to ask about lost codes or accounts!
-        Read more [here](https://authenticator.cc/docs/en/lost-codes).
+        Read more [here](https://authcycle.nyxkos.com/docs/lost-codes).
   - type: textarea
     attributes:
       label: Describe the issue
@@ -33,6 +33,6 @@ body:
   - type: input
     attributes:
       label: Extension Version
-      description: The extension version is found by clicking the cog at the top left and looking at the bottom of the page.
+      description: The extension version is found at the bottom of the Settings tab.
     validations:
       required: true
