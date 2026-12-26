@@ -31,7 +31,6 @@
 </template>
 <script lang="ts">
 import { defineComponent } from "vue";
-import { isChrome } from "../../browser";
 import { Drive } from "../../models/backup";
 import { Encryption } from "../../models/encryption";
 import { UserSettings } from "../../models/settings";
@@ -93,12 +92,13 @@ export default defineComponent({
         } catch {
           // ignore network error on revoke
         }
-        if (isChrome) {
+        if (UserSettings.items.driveAuthMethod === "getAuthToken") {
           await chrome.identity.removeCachedAuthToken({ token });
         }
       }
       await UserSettings.removeItem("driveToken");
       await UserSettings.removeItem("driveRefreshToken");
+      await UserSettings.removeItem("driveAuthMethod");
       useBackupStore().setToken({ service, value: false });
       useStyleStore().hideInfo();
     },

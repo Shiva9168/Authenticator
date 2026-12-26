@@ -141,11 +141,11 @@ export class Drive implements BackupProvider {
       const res = await response.json();
       if (res.error) {
         if (res.error.code === 401) {
-          if (
-            navigator.userAgent.indexOf("Chrome") !== -1 &&
-            navigator.userAgent.indexOf("OPR") === -1 &&
-            navigator.userAgent.indexOf("Edg") === -1
-          ) {
+          const isNativeToken =
+            UserSettings.items.driveAuthMethod === "getAuthToken" ||
+            (!UserSettings.items.driveAuthMethod &&
+              !UserSettings.items.driveRefreshToken);
+          if (isNativeToken) {
             // Clear invalid token from chrome://identity-internals/
             await chrome.identity.removeCachedAuthToken({
               token: UserSettings.items.driveToken as string,
@@ -168,11 +168,11 @@ export class Drive implements BackupProvider {
   private async refreshToken(): Promise<boolean> {
     await UserSettings.updateItems();
 
-    if (
-      navigator.userAgent.indexOf("Chrome") !== -1 &&
-      navigator.userAgent.indexOf("OPR") === -1 &&
-      navigator.userAgent.indexOf("Edg") === -1
-    ) {
+    const isNativeToken =
+      UserSettings.items.driveAuthMethod === "getAuthToken" ||
+      (!UserSettings.items.driveAuthMethod &&
+        !UserSettings.items.driveRefreshToken);
+    if (isNativeToken) {
       return new Promise((resolve: (value: boolean) => void) => {
         chrome.identity.getAuthToken(
           {

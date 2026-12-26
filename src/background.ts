@@ -13,7 +13,8 @@ import { CodeState } from "./models/otp";
 
 import { getOTPAuthPerLineFromOPTAuthMigration } from "./models/migration";
 import { parseOtpAuthUri } from "./models/otpauth";
-import { isChrome, isFirefox } from "./browser";
+import { isFirefox, isNativeGoogleChrome } from "./browser";
+import { getDriveRedirectUri } from "./config/oauth";
 import { UserSettings } from "./models/settings";
 
 let contentTab: chrome.tabs.Tab | undefined;
@@ -272,24 +273,34 @@ async function createPkcePair(): Promise<{
 }
 
 async function getBackupToken(service: string) {
-  if (isChrome && service === "drive") {
-    chrome.identity.getAuthToken(
-      {
-        interactive: true,
-        scopes: ["https://www.googleapis.com/auth/drive.file"],
-      },
-      async (value) => {
-        if (!value) {
-          return false;
+  if (service === "drive" && (await isNativeGoogleChrome())) {
+    const handled = await new Promise<boolean>((resolve) => {
+      chrome.identity.getAuthToken(
+        {
+          interactive: true,
+          scopes: ["https://www.googleapis.com/auth/drive.file"],
+        },
+        async (value) => {
+          if (value) {
+            await UserSettings.updateItems();
+            UserSettings.items.driveToken = value;
+            UserSettings.items.driveAuthMethod = "getAuthToken";
+            await UserSettings.commitItems();
+            safeRuntimeSendMessage({ action: "drivetoken", value });
+            resolve(true);
+            return;
+          }
+          const errMsg = chrome.runtime.lastError?.message || "";
+          // If the user explicitly canceled/denied, do not open a second flow.
+          resolve(/cancel|did not approve/i.test(errMsg));
         }
-        await UserSettings.updateItems();
-        UserSettings.items.driveToken = value;
-        await UserSettings.commitItems();
-        safeRuntimeSendMessage({ action: "drivetoken", value });
-        return true;
-      }
-    );
-  } else {
+      );
+    });
+    if (handled) {
+      return;
+    }
+  }
+  {
     let authUrl = "";
     let redirUrl = "";
     let pkceVerifier = "";
@@ -308,15 +319,7 @@ async function getBackupToken(service: string) {
         "&state=" +
         encodeURIComponent(oauthState);
     } else if (service === "drive") {
-      if (navigator.userAgent.indexOf("Edg") !== -1) {
-        redirUrl = encodeURIComponent(
-          "https://authcycle.nyxkos.com/oauth-edge"
-        );
-      } else if (isFirefox) {
-        redirUrl = encodeURIComponent(chrome.identity.getRedirectURL());
-      } else {
-        redirUrl = encodeURIComponent("https://authcycle.nyxkos.com/oauth");
-      }
+      redirUrl = encodeURIComponent(getDriveRedirectUri(isFirefox));
 
       authUrl =
         "https://accounts.google.com/o/oauth2/v2/auth?response_type=code&access_type=offline&client_id=" +
@@ -437,6 +440,7 @@ async function getBackupToken(service: string) {
               await UserSettings.updateItems();
               UserSettings.items.driveToken = res.access_token;
               UserSettings.items.driveRefreshToken = res.refresh_token;
+              UserSettings.items.driveAuthMethod = "webAuthFlow";
               await UserSettings.commitItems();
               success = true;
             }

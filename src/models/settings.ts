@@ -12,6 +12,7 @@ export enum StorageLocation {
 
 interface UserSettingsData {
   // local settings
+  driveAuthMethod?: "getAuthToken" | "webAuthFlow";
   driveEncrypted?: boolean;
   driveFolder?: string;
   driveRefreshToken?: string;
@@ -46,6 +47,7 @@ interface UserSettingsData {
 
 // Maybe we can have a better way to define this
 const LocalUserSettingsDataKeys = [
+  "driveAuthMethod",
   "driveEncrypted",
   "driveFolder",
   "driveRefreshToken",
