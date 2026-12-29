@@ -1,4 +1,4 @@
-{
+﻿{
     "extName":  {
                     "message":  "AuthCycle - 2FA Authenticator",
                     "description":  "Extension Name."
@@ -264,6 +264,10 @@
                                   "message":  "You must provide correct password to import backups.",
                                   "description":  "Error password warning when import backups."
                               },
+    "import_requires_password":  {
+                                     "message":  "Your organization requires a password before adding or importing accounts.",
+                                     "description":  "Error shown when enforcePassword policy blocks adding or importing accounts without a password."
+                                 },
     "local_passphrase_warning":  {
                                      "message":  "Your password is stored locally, please change it in Security settings immediately.",
                                      "description":  "localStorage password warning."

@@ -87,12 +87,40 @@ export class BrowserStorage {
     return keys;
   }
 
+  static async getReservedStorageKeys(): Promise<Set<string>> {
+    const storageLocation = await this.getStorageLocation();
+    const rawStorage = (await chrome.storage[storageLocation].get()) as Record<
+      string,
+      unknown
+    >;
+    const reserved = new Set<string>(["key", "UserSettings", "LocalStorage"]);
+    if (rawStorage && typeof rawStorage === "object") {
+      for (const recordKey of Object.keys(rawStorage)) {
+        const record = rawStorage[recordKey];
+        if (isKey(record)) {
+          reserved.add(recordKey);
+          reserved.add(record.id);
+        }
+      }
+    }
+    return reserved;
+  }
+
   static async set(data: object) {
     const storageLocation = await this.getStorageLocation();
-    if (storageLocation === StorageLocation.Local) {
-      await chrome.storage.local.set(data);
-    } else if (storageLocation === StorageLocation.Sync) {
-      await chrome.storage.sync.set(data);
+    try {
+      if (storageLocation === StorageLocation.Local) {
+        await chrome.storage.local.set(data);
+      } else if (storageLocation === StorageLocation.Sync) {
+        await chrome.storage.sync.set(data);
+      }
+    } catch (error) {
+      console.error("Storage write failed", storageLocation, error);
+      throw new Error(
+        storageLocation === StorageLocation.Sync
+          ? "Browser sync storage is full. Switch to local storage in Preferences."
+          : "Storage write failed: " + String(error)
+      );
     }
     return;
   }
@@ -109,17 +137,48 @@ export class BrowserStorage {
 
   // Use for Chrome only.
   // https://github.com/Authenticator-Extension/Authenticator/issues/412
+  // Rewrite the active area so Chromium's LevelDB drops old values from its
+  // logs. Keep a copy in memory-only session storage until set() finishes so
+  // restoreInterruptedClearLogs() can recover if the worker stops mid-rewrite.
   static async clearLogs() {
     const storageLocation = await this.getStorageLocation();
-    if (storageLocation === "local") {
-      const data = await chrome.storage.local.get();
-      await chrome.storage.local.clear();
-      await chrome.storage.local.set(data);
-    } else if (storageLocation === "sync") {
-      const data = await chrome.storage.sync.get();
-      await chrome.storage.sync.clear();
-      await chrome.storage.sync.set(data);
+    const area = chrome.storage[storageLocation];
+    const data = await area.get();
+    if (chrome.storage.session?.set) {
+      await chrome.storage.session.set({
+        clearLogsBackup: { storageLocation, data },
+      });
     }
+    await area.clear();
+    await area.set(data);
+    if (chrome.storage.session?.remove) {
+      await chrome.storage.session.remove("clearLogsBackup");
+    }
+  }
+
+  static async restoreInterruptedClearLogs() {
+    if (!chrome.storage.session?.get) {
+      return;
+    }
+    const { clearLogsBackup } = (await chrome.storage.session.get(
+      "clearLogsBackup"
+    )) as {
+      clearLogsBackup?: {
+        storageLocation?: unknown;
+        data?: Record<string, unknown>;
+      };
+    };
+    if (
+      !clearLogsBackup ||
+      (clearLogsBackup.storageLocation !== StorageLocation.Local &&
+        clearLogsBackup.storageLocation !== StorageLocation.Sync)
+    ) {
+      return;
+    }
+    await chrome.storage[clearLogsBackup.storageLocation].set(
+      clearLogsBackup.data || {}
+    );
+    await chrome.storage.session.remove("clearLogsBackup");
   }
 }
 
@@ -191,6 +250,16 @@ function parseOTPAlgorithm(raw: string | undefined): OTPAlgorithm {
   return OTPAlgorithm.SHA1;
 }
 
+export class EntryWriteRefusedError extends Error {
+  constructor(
+    message: string,
+    readonly messageKey: "import_requires_password" | "import_error_password"
+  ) {
+    super(message);
+    this.name = "EntryWriteRefusedError";
+  }
+}
+
 export class EntryStorage {
   private static async getOTPStorageFromEntry(
     entry: OTPEntry,
@@ -254,7 +323,9 @@ export class EntryStorage {
       storageItem.algorithm = OTPAlgorithm[entry.algorithm];
     }
 
-    if (entry.encryption?.getEncryptionKeyId()) {
+    // A plaintext export must not carry keyId: importers treat keyId as
+    // "encrypted, ask for the password".
+    if (!unencrypted && entry.encryption?.getEncryptionKeyId()) {
       storageItem.keyId = entry.encryption.getEncryptionKeyId();
     }
 
@@ -406,10 +477,37 @@ export class EntryStorage {
     return _data;
   }
 
+  private static async assertCanWriteEntries(
+    encryption?: EncryptionInterface
+  ): Promise<void> {
+    const hasKey = await this.hasEncryptionKey();
+    if (!hasKey) {
+      const enforcePassword = await ManagedStorage.get(
+        "enforcePassword",
+        false
+      );
+      if (enforcePassword) {
+        throw new EntryWriteRefusedError(
+          "enforcePassword policy requires a password before adding accounts",
+          "import_requires_password"
+        );
+      }
+      return;
+    }
+    if (!encryption?.getEncryptionStatus()) {
+      throw new EntryWriteRefusedError(
+        "Vault must be unlocked before writing entries",
+        "import_error_password"
+      );
+    }
+  }
+
   static async import(
     encryption: Encryption,
     data: { [hash: string]: RawOTPStorage }
   ) {
+    await this.assertCanWriteEntries(encryption);
+    const reservedKeys = await BrowserStorage.getReservedStorageKeys();
     let _data = await BrowserStorage.get();
     for (const hash of Object.keys(data)) {
       // never trust data import from user
@@ -494,10 +592,12 @@ export class EntryStorage {
         entryData.type = OTPType.hhex;
       }
 
-      // not a valid / old hash
+      // not a valid / old hash, or collides with a reserved/Key storage key
       const uuidRe = /^[a-f0-9]{8}-?[a-f0-9]{4}-?4[a-f0-9]{3}-?[89ab][a-f0-9]{3}-?[a-f0-9]{12}$/i;
-      if (!uuidRe.test(entryData.hash)) {
-        entryData.hash = crypto.randomUUID();
+      if (!uuidRe.test(entryData.hash) || reservedKeys.has(entryData.hash)) {
+        do {
+          entryData.hash = crypto.randomUUID();
+        } while (reservedKeys.has(entryData.hash));
       }
 
       if (!entryData.issuer || !entryData.issuer.trim()) {
@@ -518,6 +618,7 @@ export class EntryStorage {
   }
 
   static async add(entry: OTPEntry) {
+    await this.assertCanWriteEntries(entry.encryption);
     await BrowserStorage.set({
       [entry.hash]: await this.getOTPStorageFromEntry(entry),
     });

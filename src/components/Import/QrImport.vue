@@ -36,7 +36,7 @@ import { defineComponent } from "vue";
 import QRCode from "qrcode-reader";
 import jsQR from "jsqr";
 import { getEntryDataFromOTPAuthPerLine } from "../../models/backup-import";
-import { EntryStorage } from "../../models/storage";
+import { EntryStorage, EntryWriteRefusedError } from "../../models/storage";
 import { Encryption } from "../../models/encryption";
 
 export default defineComponent({
@@ -95,10 +95,22 @@ export default defineComponent({
         let decryptedFileData: { [hash: string]: RawOTPStorage } = importData;
 
         if (Object.keys(decryptedFileData).length) {
-          await EntryStorage.import(
-            this.$encryption as Encryption,
-            decryptedFileData
-          );
+          try {
+            await EntryStorage.import(
+              this.$encryption as Encryption,
+              decryptedFileData
+            );
+          } catch (err) {
+            if (err instanceof EntryWriteRefusedError) {
+              this.setStatus(
+                this.i18n[err.messageKey] || err.message,
+                "danger",
+                Boolean(closeWindow)
+              );
+              return;
+            }
+            throw err;
+          }
 
           if (hasFailedResults) {
             this.setStatus(

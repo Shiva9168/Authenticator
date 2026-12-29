@@ -392,7 +392,15 @@ export const useAccountsStore = defineStore("accounts", {
         await this.updateEntries();
 
         if (isChromium) {
-          await BrowserStorage.clearLogs();
+          await new Promise<void>((resolve) => {
+            try {
+              chrome.runtime.sendMessage({ action: "clearLogs" }, () => {
+                resolve();
+              });
+            } catch {
+              resolve();
+            }
+          });
         }
 
         if (chrome.storage?.session?.set) {

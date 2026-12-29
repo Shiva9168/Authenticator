@@ -3,7 +3,11 @@ import { Dropbox } from "../../models/backup";
 import { Encryption } from "../../models/encryption";
 import { OTPAlgorithm, OTPType, OTPEntry } from "../../models/otp";
 import { StorageLocation, UserSettings } from "../../models/settings";
-import { EntryStorage } from "../../models/storage";
+import {
+  BrowserStorage,
+  EntryStorage,
+  EntryWriteRefusedError,
+} from "../../models/storage";
 
 function createStorageMock(
   initialLocal: Record<string, unknown> = {},
@@ -257,5 +261,146 @@ describe("Settings Sync Preservation & Storage Backup Export", () => {
     expect(byIssuer.get("InvalidFallback")?.algorithm).to.equal(
       OTPAlgorithm.SHA1
     );
+  });
+
+  it("restores data from session clearLogsBackup after an interrupted clearLogs", async () => {
+    const saved = {
+      UserSettings: { storageLocation: StorageLocation.Local },
+      entry1: {
+        hash: "77777777-7777-4777-8777-777777777777",
+        secret: "JBSWY3DPEHPK3PXP",
+        issuer: "Recovered",
+        type: "totp",
+        encrypted: false,
+        index: 0,
+      },
+    };
+    const { localData, sessionData, chromeMock } = createStorageMock();
+    sessionData.clearLogsBackup = {
+      storageLocation: StorageLocation.Local,
+      data: saved,
+    };
+    (globalThis as { chrome?: unknown }).chrome = chromeMock;
+
+    await BrowserStorage.restoreInterruptedClearLogs();
+
+    expect(localData).to.deep.equal(saved);
+    expect(sessionData).to.not.have.property("clearLogsBackup");
+  });
+
+  it("refuses EntryStorage.import when vault has a key but is locked", async () => {
+    const { chromeMock } = createStorageMock({
+      UserSettings: { storageLocation: StorageLocation.Local },
+      "key-1": {
+        dataType: "Key",
+        id: "key-1",
+        salt: "salt-1",
+        hash: "hash-1",
+        version: 3,
+      },
+    });
+    (globalThis as { chrome?: unknown }).chrome = chromeMock;
+
+    let caught: unknown;
+    try {
+      await EntryStorage.import(new Encryption("", ""), {
+        a: {
+          hash: "88888888-8888-4888-8888-888888888888",
+          secret: "JBSWY3DPEHPK3PXP",
+          issuer: "Blocked",
+          type: "totp",
+          encrypted: false,
+          index: 0,
+        },
+      });
+    } catch (err) {
+      caught = err;
+    }
+
+    expect(caught).to.be.instanceOf(EntryWriteRefusedError);
+    expect((caught as EntryWriteRefusedError).messageKey).to.equal(
+      "import_error_password"
+    );
+  });
+
+  it("throws an actionable error message when sync storage write fails", async () => {
+    const { chromeMock } = createStorageMock({
+      UserSettings: { storageLocation: StorageLocation.Sync },
+    });
+    chromeMock.storage.sync.set = async () => {
+      throw new Error("QUOTA_BYTES quota exceeded");
+    };
+    (globalThis as { chrome?: unknown }).chrome = chromeMock;
+
+    let caught: unknown;
+    try {
+      await BrowserStorage.set({ test: "value" });
+    } catch (err) {
+      caught = err;
+    }
+
+    expect(caught).to.be.instanceOf(Error);
+    expect((caught as Error).message).to.include("sync storage is full");
+  });
+
+  it("omits keyId from plaintext exports and preserves it in encrypted exports", async () => {
+    const encryption = new Encryption("test-pass-hash", "test-key-id-1234");
+    const entry = new OTPEntry(
+      {
+        type: OTPType.totp,
+        index: 0,
+        issuer: "PlainExport",
+        account: "user@example.com",
+        encrypted: false,
+        secret: "JBSWY3DPEHPK3PXP",
+      },
+      encryption
+    );
+
+    const plain = (await EntryStorage.getExport([entry], false)) as Record<
+      string,
+      RawOTPStorage
+    >;
+    expect(plain[entry.hash].secret).to.equal("JBSWY3DPEHPK3PXP");
+    expect(plain[entry.hash].keyId).to.equal(undefined);
+
+    const enc = (await EntryStorage.getExport([entry], true)) as Record<
+      string,
+      EncOTPStorage
+    >;
+    expect(enc[entry.hash].dataType).to.equal("EncOTPStorage");
+    expect(enc[entry.hash].keyId).to.equal("test-key-id-1234");
+  });
+
+  it("regenerates hash when an imported entry collides with a Key record id", async () => {
+    const keyId = "99999999-9999-4999-8999-999999999999";
+    const { localData, chromeMock } = createStorageMock({
+      UserSettings: { storageLocation: StorageLocation.Local },
+      [keyId]: {
+        dataType: "Key",
+        id: keyId,
+        salt: "salt-1",
+        hash: "hash-1",
+        version: 3,
+      },
+    });
+    (globalThis as { chrome?: unknown }).chrome = chromeMock;
+
+    const encryption = new Encryption("pass-hash", keyId);
+    await EntryStorage.import(encryption, {
+      [keyId]: {
+        hash: keyId,
+        secret: "JBSWY3DPEHPK3PXP",
+        issuer: "CollisionAttempt",
+        type: "totp",
+        encrypted: false,
+        index: 0,
+      },
+    });
+
+    expect((localData[keyId] as { dataType?: string }).dataType).to.equal(
+      "Key"
+    );
+    expect((localData[keyId] as { id?: string }).id).to.equal(keyId);
   });
 });

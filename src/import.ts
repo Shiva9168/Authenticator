@@ -13,6 +13,7 @@ import {
   normalizeImportKeys,
 } from "./models/backup-import";
 import { applyDocumentTheme } from "./utils";
+import { reloadOnLock } from "./lock-watch";
 
 export {
   countExistingUpdates,
@@ -52,6 +53,7 @@ async function init() {
   app.config.globalProperties.$encryption = encryption;
 
   app.mount("#app");
+  reloadOnLock();
 
   // Set title
   try {

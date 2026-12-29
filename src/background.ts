@@ -1,7 +1,7 @@
 import { getCredentials } from "./models/credentials";
 import { APP_LINKS } from "./config/links";
 import { Encryption } from "./models/encryption";
-import { EntryStorage, ManagedStorage } from "./models/storage";
+import { BrowserStorage, EntryStorage, ManagedStorage } from "./models/storage";
 import { Dropbox, Drive, OneDrive } from "./models/backup";
 import {
   getSiteNameFromTab,
@@ -43,12 +43,48 @@ async function isVaultLocked(): Promise<boolean> {
   return !cachedPassphrase || !cachedKeyId;
 }
 
-chrome.runtime.onMessage.addListener((message, sender) => {
-  if (sender.id && sender.id !== chrome.runtime.id) {
+// Put back data a clearLogs rewrite left half done when the worker stopped.
+void BrowserStorage.restoreInterruptedClearLogs().catch((error) =>
+  console.error(
+    "Restoring storage after an interrupted clearLogs failed",
+    error
+  )
+);
+
+// Serialize captureTabId claims so two concurrent getCapture messages cannot
+// both read the grant before either removes it.
+let captureGrantQueue: Promise<unknown> = Promise.resolve();
+
+function claimCaptureGrant(tabId: number): Promise<boolean> {
+  const claim = captureGrantQueue.then(async () => {
+    const { captureTabId } = await chrome.storage.session.get("captureTabId");
+    if (captureTabId !== tabId) {
+      return false;
+    }
+    await chrome.storage.session.remove("captureTabId");
+    return true;
+  });
+  captureGrantQueue = claim.catch(() => undefined);
+  return claim;
+}
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (sender.id !== chrome.runtime.id) {
     return false;
   }
 
-  const isExtensionPage = !sender.tab;
+  const isExtensionPage =
+    sender.url?.startsWith(chrome.runtime.getURL("")) === true;
+
+  if (message.action === "clearLogs") {
+    if (!isExtensionPage) {
+      return false;
+    }
+    BrowserStorage.clearLogs()
+      .catch((error) => console.error("clearLogs failed", error))
+      .finally(() => sendResponse(true));
+    return true;
+  }
 
   void (async () => {
     if (message.action === "cachePassphrase") {
@@ -82,11 +118,9 @@ chrome.runtime.onMessage.addListener((message, sender) => {
       if (!sender.tab || !sender.tab.id) {
         return;
       }
-      const { captureTabId } = await chrome.storage.session.get("captureTabId");
-      if (captureTabId !== sender.tab.id) {
+      if (!(await claimCaptureGrant(sender.tab.id))) {
         return;
       }
-      await chrome.storage.session.remove("captureTabId");
       contentTab = sender.tab;
       const url = await getCapture(sender.tab);
       const info =
@@ -123,11 +157,6 @@ chrome.runtime.onMessage.addListener((message, sender) => {
       }
       await chrome.alarms.clear("autolock");
       await setAutolock();
-    } else if (message.action === "updateContentTab") {
-      if (!isExtensionPage) {
-        return;
-      }
-      contentTab = message.data;
     } else if (message.action === "updateContextMenu") {
       if (!isExtensionPage) {
         return;

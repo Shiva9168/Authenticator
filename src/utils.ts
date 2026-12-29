@@ -264,9 +264,12 @@ export async function startTabQrCapture(
   if (chrome.storage?.session?.set) {
     await chrome.storage.session.set({ captureTabId: tab.id });
   }
-  chrome.runtime.sendMessage({ action: "updateContentTab", data: tab });
   return new Promise((resolve) => {
     chrome.tabs.sendMessage(tab.id, { action: "capture" }, (result) => {
+      if (chrome.runtime?.lastError) {
+        resolve(false);
+        return;
+      }
       resolve(result === "beginCapture");
     });
   });

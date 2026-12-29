@@ -69,7 +69,7 @@ import {
   getEntryDataFromOTPAuthPerLine,
   normalizeImportKeys,
 } from "../../models/backup-import";
-import { EntryStorage } from "../../models/storage";
+import { EntryStorage, EntryWriteRefusedError } from "../../models/storage";
 import { Encryption } from "../../models/encryption";
 
 export default defineComponent({
@@ -106,7 +106,15 @@ export default defineComponent({
       const failedCount = this.pendingFailedCount;
       const succeededCount = this.pendingSucceededCount;
       this.pendingImportData = null;
-      await EntryStorage.import(this.$encryption as Encryption, data);
+      try {
+        await EntryStorage.import(this.$encryption as Encryption, data);
+      } catch (err) {
+        if (err instanceof EntryWriteRefusedError) {
+          this.setStatus(this.i18n[err.messageKey] || err.message, "danger");
+          return;
+        }
+        throw err;
+      }
       if (failedCount === 0) {
         this.setStatus(this.i18n.updateSuccess, "success");
       } else if (succeededCount) {
