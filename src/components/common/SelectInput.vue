@@ -92,7 +92,16 @@ import { defineComponent } from "vue";
 let selectUid = 0;
 
 export default defineComponent({
-  props: ["label", "value", "modelValue", "disabled"],
+  props: {
+    label: { type: String },
+    value: { type: [String, Number] },
+    modelValue: { type: [String, Number] },
+    disabled: { type: Boolean },
+    modelModifiers: {
+      type: Object,
+      default: () => ({}),
+    },
+  },
   emits: ["update:modelValue", "input", "change"],
   data() {
     selectUid += 1;
@@ -108,7 +117,7 @@ export default defineComponent({
   },
   computed: {
     currentValue(): string | number {
-      return this.modelValue !== undefined ? this.modelValue : this.value;
+      return this.modelValue !== undefined ? this.modelValue : this.value ?? "";
     },
     currentLabel(): string {
       const val = String(this.currentValue ?? "");
@@ -220,8 +229,13 @@ export default defineComponent({
     },
     selectOption(val: string) {
       this.closeMenu(true);
-      this.$emit("update:modelValue", val);
-      this.$emit("input", val);
+      let nextVal: string | number = val;
+      if (this.modelModifiers?.number) {
+        const parsed = Number(val);
+        nextVal = Number.isNaN(parsed) ? val : parsed;
+      }
+      this.$emit("update:modelValue", nextVal);
+      this.$emit("input", nextVal);
       this.$emit("change");
     },
     onOutsideClick(event: MouseEvent) {

@@ -11,7 +11,9 @@ export function getSiteNameFromTab(
 
 export async function getSiteName() {
   const tab = await getCurrentTab();
-  const query = new URLSearchParams(document.location.search.substring(1));
+  const query = new URLSearchParams(
+    typeof document !== "undefined" ? document.location.search.substring(1) : ""
+  );
 
   let title: string | null;
   let url: string | null;

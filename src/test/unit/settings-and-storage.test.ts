@@ -1,7 +1,7 @@
 import { expect } from "chai";
 import { Dropbox } from "../../models/backup";
 import { Encryption } from "../../models/encryption";
-import { OTPType, OTPEntry } from "../../models/otp";
+import { OTPAlgorithm, OTPType, OTPEntry } from "../../models/otp";
 import { StorageLocation, UserSettings } from "../../models/settings";
 import { EntryStorage } from "../../models/storage";
 
@@ -184,5 +184,78 @@ describe("Settings Sync Preservation & Storage Backup Export", () => {
     const stored = await EntryStorage.get();
     expect(stored).to.have.lengthOf(1);
     expect(stored[0].hash).to.equal(validHash);
+  });
+
+  it("preserves string and numeric OTP type and algorithm values in EntryStorage.import and assigns contiguous indices", async () => {
+    const { chromeMock } = createStorageMock({
+      UserSettings: { storageLocation: StorageLocation.Local },
+    });
+    (globalThis as { chrome?: unknown }).chrome = chromeMock;
+
+    const incoming: { [h: string]: RawOTPStorage } = {
+      a: {
+        hash: "33333333-3333-4333-8333-333333333333",
+        secret: "JBSWY3DPEHPK3PXP",
+        issuer: "StringAlg",
+        type: "totp",
+        algorithm: "SHA256",
+        encrypted: false,
+        index: 10,
+      },
+      b: {
+        hash: "44444444-4444-4444-8444-444444444444",
+        secret: "JBSWY3DPEHPK3PXP",
+        issuer: "HotpLower",
+        type: "hotp",
+        algorithm: "sha512",
+        counter: 5,
+        digits: 8,
+        encrypted: false,
+        index: 2,
+      },
+      c: {
+        hash: "55555555-5555-4555-8555-555555555555",
+        secret: "JBSWY3DPEHPK3PXP",
+        issuer: "NumericEnum",
+        type: String(OTPType.hotp),
+        algorithm: String(OTPAlgorithm.SHA256),
+        encrypted: false,
+        index: 5,
+      },
+      d: {
+        hash: "66666666-6666-4666-8666-666666666666",
+        secret: "JBSWY3DPEHPK3PXP",
+        issuer: "InvalidFallback",
+        type: "bogus",
+        algorithm: "BOGUS",
+        encrypted: false,
+        index: 20,
+      },
+    };
+
+    await EntryStorage.import(new Encryption("", ""), incoming);
+
+    const stored = await EntryStorage.get();
+    expect(stored).to.have.lengthOf(4);
+    expect(stored.map((e) => e.index)).to.deep.equal([0, 1, 2, 3]);
+
+    const byIssuer = new Map(stored.map((e) => [e.issuer, e]));
+    expect(byIssuer.get("StringAlg")?.type).to.equal(OTPType.totp);
+    expect(byIssuer.get("StringAlg")?.algorithm).to.equal(OTPAlgorithm.SHA256);
+
+    expect(byIssuer.get("HotpLower")?.type).to.equal(OTPType.hotp);
+    expect(byIssuer.get("HotpLower")?.algorithm).to.equal(OTPAlgorithm.SHA512);
+    expect(byIssuer.get("HotpLower")?.counter).to.equal(5);
+    expect(byIssuer.get("HotpLower")?.digits).to.equal(8);
+
+    expect(byIssuer.get("NumericEnum")?.type).to.equal(OTPType.hotp);
+    expect(byIssuer.get("NumericEnum")?.algorithm).to.equal(
+      OTPAlgorithm.SHA256
+    );
+
+    expect(byIssuer.get("InvalidFallback")?.type).to.equal(OTPType.totp);
+    expect(byIssuer.get("InvalidFallback")?.algorithm).to.equal(
+      OTPAlgorithm.SHA1
+    );
   });
 });

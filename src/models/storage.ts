@@ -151,6 +151,46 @@ function isKey(key: unknown): key is Key {
   );
 }
 
+function parseOTPType(raw: string | undefined): OTPType {
+  if (!raw) {
+    return OTPType.totp;
+  }
+  const trimmed = String(raw).trim();
+  const numeric = Number(trimmed);
+  if (Number.isInteger(numeric) && OTPType[numeric]) {
+    return numeric as OTPType;
+  }
+  const lower = trimmed.toLowerCase();
+  if (
+    Object.prototype.hasOwnProperty.call(OTPType, lower) &&
+    typeof OTPType[lower as keyof typeof OTPType] === "number"
+  ) {
+    return (OTPType[lower as keyof typeof OTPType] as unknown) as OTPType;
+  }
+  return OTPType.totp;
+}
+
+function parseOTPAlgorithm(raw: string | undefined): OTPAlgorithm {
+  if (!raw) {
+    return OTPAlgorithm.SHA1;
+  }
+  const trimmed = String(raw).trim();
+  const numeric = Number(trimmed);
+  if (Number.isInteger(numeric) && OTPAlgorithm[numeric]) {
+    return numeric as OTPAlgorithm;
+  }
+  const upper = trimmed.toUpperCase();
+  if (
+    Object.prototype.hasOwnProperty.call(OTPAlgorithm, upper) &&
+    typeof OTPAlgorithm[upper as keyof typeof OTPAlgorithm] === "number"
+  ) {
+    return (OTPAlgorithm[
+      upper as keyof typeof OTPAlgorithm
+    ] as unknown) as OTPAlgorithm;
+  }
+  return OTPAlgorithm.SHA1;
+}
+
 export class EntryStorage {
   private static async getOTPStorageFromEntry(
     entry: OTPEntry,
@@ -260,20 +300,11 @@ export class EntryStorage {
       return a[1].index - b[1].index;
     });
 
-    let i = 0;
-    const newData: { [hash: string]: OTPStorage } = tempEntryArray.reduce(
-      (previous: { [hash: string]: OTPStorage }, entry) => {
-        const mergedData = {
-          ...previous,
-          [entry[0]]: { ...entry[1], index: i },
-        };
-
-        i += 1;
-
-        return mergedData;
-      },
-      {}
-    );
+    const newData: { [hash: string]: OTPStorage } = {};
+    for (let i = 0; i < tempEntryArray.length; i++) {
+      const [hash, entry] = tempEntryArray[i];
+      newData[hash] = { ...entry, index: i };
+    }
 
     return newData;
   }
@@ -403,7 +434,7 @@ export class EntryStorage {
         algorithm: OTPAlgorithm;
         pinned: boolean;
       } = {
-        type: (parseInt(data[hash].type) as OTPType) || OTPType[OTPType.totp],
+        type: parseOTPType(data[hash].type),
         index: data[hash].index || 0,
         issuer: data[hash].issuer || "",
         account: data[hash].account || "",
@@ -412,9 +443,7 @@ export class EntryStorage {
         counter: data[hash].counter || 0,
         period: data[hash].period || 30,
         digits: data[hash].digits || 6,
-        algorithm: rawAlgorithm
-          ? (parseInt(rawAlgorithm) as OTPAlgorithm)
-          : OTPAlgorithm.SHA1,
+        algorithm: parseOTPAlgorithm(rawAlgorithm),
         pinned: data[hash].pinned || false,
         hash: data[hash].hash || hash,
       };

@@ -76,4 +76,31 @@ describe("SelectInput", () => {
     expect(wrapper.emitted("change")).to.have.lengthOf(1);
     wrapper.unmount();
   });
+
+  it("emits numeric values when modelModifiers.number is true", async () => {
+    const wrapper = mount(SelectInput, {
+      attachTo: document.body,
+      props: {
+        label: "Algorithm",
+        modelValue: 1,
+        modelModifiers: { number: true },
+      },
+      slots: {
+        default: [
+          h("option", { value: 1 }, "SHA-1"),
+          h("option", { value: 2 }, "SHA-256"),
+          h("option", { value: 3 }, "SHA-512"),
+        ],
+      },
+    });
+
+    await wrapper.find(".bw-select-trigger").trigger("click");
+    await wrapper.findAll(".bw-select-option")[2].trigger("click");
+
+    expect(wrapper.emitted("update:modelValue")?.[0]).to.deep.equal([3]);
+    expect(typeof wrapper.emitted("update:modelValue")?.[0][0]).to.equal(
+      "number"
+    );
+    wrapper.unmount();
+  });
 });
