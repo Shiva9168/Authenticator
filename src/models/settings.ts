@@ -12,6 +12,7 @@ export enum StorageLocation {
 
 interface UserSettingsData {
   // local settings
+  collapsedGroups?: string[];
   driveAuthMethod?: "getAuthToken" | "webAuthFlow";
   driveEncrypted?: boolean;
   driveFolder?: string;
@@ -22,6 +23,7 @@ interface UserSettingsData {
   dropboxRevoked?: boolean;
   dropboxToken?: string;
   encodedPhrase?: string;
+  groupOrder?: string[];
   lastRemindingBackupTime?: number;
   offset?: number;
   oneDriveBusiness?: boolean;
@@ -39,14 +41,18 @@ interface UserSettingsData {
   clipboardClearSeconds?: number;
   compactMode?: boolean;
   enableContextMenu?: boolean;
+  hideCodes?: boolean;
   popupWidth?: number;
   smartFilter?: boolean;
+  sortMode?: "manual" | "az" | "za";
   theme?: string;
+  timerStyle?: "ring" | "bar";
   zoom?: number;
 }
 
 // Maybe we can have a better way to define this
 const LocalUserSettingsDataKeys = [
+  "collapsedGroups",
   "driveAuthMethod",
   "driveEncrypted",
   "driveFolder",
@@ -57,6 +63,7 @@ const LocalUserSettingsDataKeys = [
   "dropboxRevoked",
   "dropboxToken",
   "encodedPhrase",
+  "groupOrder",
   "lastRemindingBackupTime",
   "offset",
   "oneDriveBusiness",
@@ -298,6 +305,7 @@ type BooleanOption =
   | "dropboxEncrypted"
   | "dropboxRevoked"
   | "enableContextMenu"
+  | "hideCodes"
   | "oneDriveBusiness"
   | "oneDriveEncrypted"
   | "oneDriveRevoked"
@@ -311,7 +319,7 @@ type NumberOption =
   | "popupWidth"
   | "zoom";
 
-type JSONOption = "advisorIgnoreList";
+type JSONOption = "advisorIgnoreList" | "collapsedGroups" | "groupOrder";
 
 function isBooleanOption(key: string): key is BooleanOption {
   return [
@@ -322,6 +330,7 @@ function isBooleanOption(key: string): key is BooleanOption {
     "dropboxEncrypted",
     "dropboxRevoked",
     "enableContextMenu",
+    "hideCodes",
     "oneDriveBusiness",
     "oneDriveEncrypted",
     "oneDriveRevoked",
@@ -341,5 +350,5 @@ function isNumberOption(key: string): key is NumberOption {
 }
 
 function isJSONOption(key: string): key is JSONOption {
-  return ["advisorIgnoreList"].includes(key);
+  return ["advisorIgnoreList", "collapsedGroups", "groupOrder"].includes(key);
 }

@@ -42,6 +42,21 @@ export const useAccountsStore = defineStore("accounts", {
     keys: [] as OldKey | Key[],
     wrongPassword: false,
     initComplete: false,
+    sortMode: "manual" as "manual" | "az" | "za",
+    groupFilter: "" as string,
+    collapsedGroups: [] as string[],
+    groupOrder: [] as string[],
+    pendingDelete: null as {
+      entry: OTPEntryInterface;
+      timerId: ReturnType<typeof setTimeout>;
+    } | null,
+    pendingUngroup: null as {
+      groupName: string;
+      entryHashes: string[];
+      prevGroupOrder: string[];
+      wasCollapsed: boolean;
+      timerId: ReturnType<typeof setTimeout>;
+    } | null,
   }),
   getters: {
     matchedEntries(state): string[] | false {
@@ -65,9 +80,69 @@ export const useAccountsStore = defineStore("accounts", {
       return false;
     },
     sortedEntries(state): OTPEntryInterface[] {
-      const pinnedEntries = state.entries.filter((entry) => entry.pinned);
-      const unpinnedEntries = state.entries.filter((entry) => !entry.pinned);
+      const pendingHash = state.pendingDelete?.entry.hash;
+      const visible = pendingHash
+        ? state.entries.filter((e) => e.hash !== pendingHash)
+        : state.entries;
+      const compareAlpha = (a: OTPEntryInterface, b: OTPEntryInterface) => {
+        const issuerCmp = (a.issuer || "").localeCompare(
+          b.issuer || "",
+          undefined,
+          { sensitivity: "base" }
+        );
+        if (issuerCmp !== 0) {
+          return issuerCmp;
+        }
+        return (a.account || "").localeCompare(b.account || "", undefined, {
+          sensitivity: "base",
+        });
+      };
+      const sortGroup = (group: OTPEntryInterface[]) => {
+        const copy = [...group];
+        if (state.sortMode === "az") {
+          return copy.sort(compareAlpha);
+        }
+        if (state.sortMode === "za") {
+          return copy.sort((a, b) => -compareAlpha(a, b));
+        }
+        return copy;
+      };
+      const pinnedEntries = sortGroup(visible.filter((entry) => entry.pinned));
+      const unpinnedEntries = sortGroup(
+        visible.filter((entry) => !entry.pinned)
+      );
       return [...pinnedEntries, ...unpinnedEntries];
+    },
+    availableGroups(state): string[] {
+      const pendingHash = state.pendingDelete?.entry.hash;
+      const groups = new Set<string>();
+      for (const entry of state.entries) {
+        if (pendingHash && entry.hash === pendingHash) {
+          continue;
+        }
+        const g = entry.group?.trim();
+        if (g) {
+          groups.add(g);
+        }
+      }
+      const ordered: string[] = [];
+      for (const name of state.groupOrder) {
+        if (groups.has(name)) {
+          ordered.push(name);
+          groups.delete(name);
+        }
+      }
+      const remaining = Array.from(groups).sort((a, b) =>
+        a.localeCompare(b, undefined, { sensitivity: "base" })
+      );
+      return [...ordered, ...remaining];
+    },
+    hasUngroupedEntries(state): boolean {
+      const pendingHash = state.pendingDelete?.entry.hash;
+      return state.entries.some(
+        (entry) =>
+          (!pendingHash || entry.hash !== pendingHash) && !entry.group?.trim()
+      );
     },
   },
   actions: {
@@ -102,6 +177,192 @@ export const useAccountsStore = defineStore("accounts", {
         keys: await BrowserStorage.getKeys(),
       });
       this.keys = await BrowserStorage.getKeys();
+      const savedSort = UserSettings.items.sortMode;
+      this.sortMode =
+        savedSort === "az" || savedSort === "za" ? savedSort : "manual";
+      this.collapsedGroups = Array.isArray(UserSettings.items.collapsedGroups)
+        ? [...UserSettings.items.collapsedGroups]
+        : [];
+      this.groupOrder = Array.isArray(UserSettings.items.groupOrder)
+        ? [...UserSettings.items.groupOrder]
+        : [];
+    },
+    async setSortMode(mode: "manual" | "az" | "za") {
+      this.sortMode = mode;
+      await UserSettings.updateItems();
+      UserSettings.items.sortMode = mode;
+      await UserSettings.commitItems();
+    },
+    setGroupFilter(group: string) {
+      this.groupFilter = group;
+    },
+    async toggleGroupCollapsed(groupKey: string) {
+      const idx = this.collapsedGroups.indexOf(groupKey);
+      if (idx > -1) {
+        this.collapsedGroups.splice(idx, 1);
+      } else {
+        this.collapsedGroups.push(groupKey);
+      }
+      await UserSettings.updateItems();
+      UserSettings.items.collapsedGroups = [...this.collapsedGroups];
+      await UserSettings.commitItems();
+    },
+    async setAllGroupsCollapsed(collapsed: boolean) {
+      if (collapsed) {
+        this.collapsedGroups = [
+          ...this.availableGroups,
+          ...(this.hasUngroupedEntries ? ["__ungrouped__"] : []),
+        ];
+      } else {
+        this.collapsedGroups = [];
+      }
+      await UserSettings.updateItems();
+      UserSettings.items.collapsedGroups = [...this.collapsedGroups];
+      await UserSettings.commitItems();
+    },
+    async setEntryGroup(entry: OTPEntryInterface, group: string) {
+      const cleaned = group.trim();
+      const target = this.entries.find((item) => item.hash === entry.hash);
+      if (!target) {
+        return;
+      }
+      target.group = cleaned || undefined;
+      if (
+        this.groupFilter &&
+        this.groupFilter !== "__ungrouped__" &&
+        !this.availableGroups.includes(this.groupFilter)
+      ) {
+        this.groupFilter = "";
+      }
+      if (typeof target.update === "function") {
+        await target.update();
+      }
+      await this.refreshExports();
+    },
+    async queueDelete(entry: OTPEntryInterface) {
+      if (this.pendingUngroup) {
+        await this.flushPendingUngroup();
+      }
+      if (this.pendingDelete) {
+        await this.flushPendingDelete();
+      }
+      const timerId = setTimeout(() => {
+        void this.flushPendingDelete();
+      }, 6000);
+      this.pendingDelete = { entry, timerId };
+    },
+    moveGroupOrder(groupName: string, direction: "up" | "down"): boolean {
+      const ordered = [...this.availableGroups];
+      const idx = ordered.indexOf(groupName);
+      if (idx === -1) {
+        return false;
+      }
+      const targetIdx = direction === "up" ? idx - 1 : idx + 1;
+      if (targetIdx < 0 || targetIdx >= ordered.length) {
+        return false;
+      }
+      [ordered[idx], ordered[targetIdx]] = [ordered[targetIdx], ordered[idx]];
+      this.groupOrder = ordered;
+      return true;
+    },
+    async queueUngroup(groupName: string) {
+      if (!groupName || groupName === "__ungrouped__") {
+        return;
+      }
+      if (this.pendingDelete) {
+        await this.flushPendingDelete();
+      }
+      if (this.pendingUngroup) {
+        await this.flushPendingUngroup();
+      }
+      const prevGroupOrder = [...this.availableGroups];
+      const entryHashes: string[] = [];
+      for (const entry of this.entries) {
+        if (entry.group?.trim() === groupName) {
+          entryHashes.push(entry.hash);
+          entry.group = undefined;
+        }
+      }
+      if (entryHashes.length === 0) {
+        return;
+      }
+      const wasCollapsed = this.collapsedGroups.includes(groupName);
+      const colIdx = this.collapsedGroups.indexOf(groupName);
+      if (colIdx > -1) {
+        this.collapsedGroups.splice(colIdx, 1);
+      }
+      this.groupOrder = this.groupOrder.filter((g) => g !== groupName);
+      if (this.groupFilter === groupName) {
+        this.groupFilter = "";
+      }
+      const timerId = setTimeout(() => {
+        void this.flushPendingUngroup();
+      }, 6000);
+      this.pendingUngroup = {
+        groupName,
+        entryHashes,
+        prevGroupOrder,
+        wasCollapsed,
+        timerId,
+      };
+    },
+    undoUngroup() {
+      const current = this.pendingUngroup;
+      if (!current) {
+        return;
+      }
+      clearTimeout(current.timerId);
+      const hashSet = new Set(current.entryHashes);
+      for (const entry of this.entries) {
+        if (hashSet.has(entry.hash)) {
+          entry.group = current.groupName;
+        }
+      }
+      this.groupOrder = [...current.prevGroupOrder];
+      if (
+        current.wasCollapsed &&
+        !this.collapsedGroups.includes(current.groupName)
+      ) {
+        this.collapsedGroups.push(current.groupName);
+      }
+      this.pendingUngroup = null;
+    },
+    async flushPendingUngroup() {
+      const current = this.pendingUngroup;
+      if (!current) {
+        return;
+      }
+      clearTimeout(current.timerId);
+      this.pendingUngroup = null;
+      await UserSettings.updateItems();
+      UserSettings.items.collapsedGroups = [...this.collapsedGroups];
+      UserSettings.items.groupOrder = [...this.groupOrder];
+      await UserSettings.commitItems();
+      await EntryStorage.set(this.entries as never[]);
+      await this.refreshExports();
+    },
+    undoDelete() {
+      if (!this.pendingDelete) {
+        return;
+      }
+      clearTimeout(this.pendingDelete.timerId);
+      this.pendingDelete = null;
+    },
+    async flushPendingDelete() {
+      const current = this.pendingDelete;
+      if (!current) {
+        return;
+      }
+      clearTimeout(current.timerId);
+      const index = this.entries.findIndex(
+        (entry) => entry.hash === current.entry.hash
+      );
+      if (index > -1) {
+        this.entries.splice(index, 1);
+      }
+      this.pendingDelete = null;
+      await current.entry.delete();
+      await this.refreshExports();
     },
     stopFilter() {
       this.filter = false;
@@ -168,6 +429,133 @@ export const useAccountsStore = defineStore("accounts", {
         ordered[i].index = i;
       }
       this.entries = ordered;
+    },
+    moveEntryInGroup(opts: { groupKey: string; from: number; to: number }) {
+      const { groupKey, from, to } = opts;
+      if (from === to || from < 0 || to < 0) {
+        return;
+      }
+      const ordered = [...this.sortedEntries];
+      const matchesGroup = (e: OTPEntryInterface) =>
+        groupKey === "__ungrouped__"
+          ? !e.group?.trim()
+          : e.group?.trim() === groupKey;
+      const groupItems = ordered.filter(matchesGroup);
+      if (from >= groupItems.length || to >= groupItems.length) {
+        return;
+      }
+      if (Boolean(groupItems[from].pinned) !== Boolean(groupItems[to].pinned)) {
+        return;
+      }
+      const [moved] = groupItems.splice(from, 1);
+      groupItems.splice(to, 0, moved);
+      let groupCursor = 0;
+      const rebuilt = ordered.map((entry) =>
+        matchesGroup(entry) ? groupItems[groupCursor++] : entry
+      );
+      for (let i = 0; i < rebuilt.length; i++) {
+        rebuilt[i].index = i;
+      }
+      this.entries = rebuilt;
+    },
+    moveEntryBetweenGroups(opts: {
+      entryHash: string;
+      targetGroupKey: string;
+      toIndex: number;
+    }) {
+      const { entryHash, targetGroupKey, toIndex } = opts;
+      const target = this.entries.find((e) => e.hash === entryHash);
+      if (!target) {
+        return;
+      }
+      const newGroup =
+        targetGroupKey === "__ungrouped__" ? undefined : targetGroupKey;
+      target.group = newGroup;
+
+      const withoutMoved = this.sortedEntries.filter(
+        (e) => e.hash !== entryHash
+      );
+      const matchesTarget = (e: OTPEntryInterface) =>
+        targetGroupKey === "__ungrouped__"
+          ? !e.group?.trim()
+          : e.group?.trim() === targetGroupKey;
+      const targetGroupItems = withoutMoved.filter(matchesTarget);
+      const insertAt = Math.max(0, Math.min(toIndex, targetGroupItems.length));
+      targetGroupItems.splice(insertAt, 0, target);
+
+      let cursor = 0;
+      const rebuilt = withoutMoved.map((e) =>
+        matchesTarget(e) ? targetGroupItems[cursor++] : e
+      );
+      if (cursor < targetGroupItems.length) {
+        rebuilt.push(...targetGroupItems.slice(cursor));
+      }
+      for (let i = 0; i < rebuilt.length; i++) {
+        rebuilt[i].index = i;
+      }
+      this.entries = rebuilt;
+      if (
+        this.groupFilter &&
+        this.groupFilter !== "__ungrouped__" &&
+        !this.availableGroups.includes(this.groupFilter)
+      ) {
+        this.groupFilter = "";
+      }
+    },
+    renameGroup(oldName: string, rawNewName: string): boolean {
+      const trimmed = rawNewName.trim();
+      if (!oldName || !trimmed || oldName === trimmed) {
+        return false;
+      }
+      let changed = false;
+      for (const entry of this.entries) {
+        if (entry.group?.trim() === oldName) {
+          entry.group = trimmed;
+          changed = true;
+        }
+      }
+      if (!changed) {
+        return false;
+      }
+      const orderIdx = this.groupOrder.indexOf(oldName);
+      if (orderIdx > -1) {
+        this.groupOrder.splice(orderIdx, 1, trimmed);
+        this.groupOrder = Array.from(new Set(this.groupOrder));
+      }
+      const idx = this.collapsedGroups.indexOf(oldName);
+      if (idx > -1) {
+        this.collapsedGroups.splice(idx, 1);
+        if (!this.collapsedGroups.includes(trimmed)) {
+          this.collapsedGroups.push(trimmed);
+        }
+      }
+      if (this.groupFilter === oldName) {
+        this.groupFilter = trimmed;
+      }
+      return true;
+    },
+    deleteGroup(groupName: string): boolean {
+      if (!groupName || groupName === "__ungrouped__") {
+        return false;
+      }
+      let changed = false;
+      for (const entry of this.entries) {
+        if (entry.group?.trim() === groupName) {
+          entry.group = undefined;
+          changed = true;
+        }
+      }
+      if (!changed) {
+        return false;
+      }
+      const idx = this.collapsedGroups.indexOf(groupName);
+      if (idx > -1) {
+        this.collapsedGroups.splice(idx, 1);
+      }
+      if (this.groupFilter === groupName) {
+        this.groupFilter = "";
+      }
+      return true;
     },
     pinEntry(entry: OTPEntryInterface) {
       const target = this.entries.find((item) => item.hash === entry.hash);

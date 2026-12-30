@@ -7,12 +7,19 @@ export const useCurrentViewStore = defineStore("currentView", {
     activeTab: "vault" as NavTab,
     info: "",
     previousInfo: "",
+    editingEntryHash: "",
   }),
   actions: {
     setTab(tab: NavTab) {
       this.activeTab = tab;
     },
+    setEditingEntryHash(hash: string) {
+      this.editingEntryHash = hash;
+    },
     changeView(viewName: string) {
+      if (viewName !== "AddAccountPage") {
+        this.editingEntryHash = "";
+      }
       if (
         viewName === "LoadingPage" &&
         this.info &&

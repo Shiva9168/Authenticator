@@ -34,6 +34,10 @@ function normalizeAvatarStyle(raw?: string): "monochrome" | "colored" {
   return raw === "colored" ? "colored" : "monochrome";
 }
 
+function normalizeTimerStyle(raw?: string): "ring" | "bar" {
+  return raw === "bar" ? "bar" : "ring";
+}
+
 export const useMenuStore = defineStore("menu", {
   state: () => ({
     version: chrome.runtime.getManifest()?.version || "0.0.0",
@@ -42,9 +46,11 @@ export const useMenuStore = defineStore("menu", {
     useAutofill: false,
     smartFilter: false,
     enableContextMenu: false,
+    hideCodes: false,
     compactMode: false,
     theme: "dark",
     avatarStyle: "monochrome" as "monochrome" | "colored",
+    timerStyle: "ring" as "ring" | "bar",
     autolock: 30,
     clipboardClearSeconds: 0,
     backupDisabled: false,
@@ -66,11 +72,13 @@ export const useMenuStore = defineStore("menu", {
       this.useAutofill = UserSettings.items.autofill === true;
       this.smartFilter = UserSettings.items.smartFilter === true;
       this.enableContextMenu = UserSettings.items.enableContextMenu === true;
+      this.hideCodes = UserSettings.items.hideCodes === true;
       this.compactMode =
         UserSettings.items.compactMode === true ||
         UserSettings.items.theme === "compact";
       this.theme = normalizeTheme(UserSettings.items.theme);
       this.avatarStyle = normalizeAvatarStyle(UserSettings.items.avatarStyle);
+      this.timerStyle = normalizeTimerStyle(UserSettings.items.timerStyle);
       this.autolock = Number(UserSettings.items.autolock) || 30;
       this.clipboardClearSeconds =
         Number(UserSettings.items.clipboardClearSeconds) || 0;
@@ -117,6 +125,11 @@ export const useMenuStore = defineStore("menu", {
       UserSettings.items.enableContextMenu = enableContextMenu;
       UserSettings.commitItems();
     },
+    setHideCodes(hideCodes: boolean) {
+      this.hideCodes = hideCodes;
+      UserSettings.items.hideCodes = hideCodes;
+      UserSettings.commitItems();
+    },
     setCompactMode(compactMode: boolean) {
       this.compactMode = compactMode;
       UserSettings.items.compactMode = compactMode;
@@ -126,6 +139,12 @@ export const useMenuStore = defineStore("menu", {
       const next = normalizeAvatarStyle(style);
       this.avatarStyle = next;
       UserSettings.items.avatarStyle = next;
+      UserSettings.commitItems();
+    },
+    setTimerStyle(style: string) {
+      const next = normalizeTimerStyle(style);
+      this.timerStyle = next;
+      UserSettings.items.timerStyle = next;
       UserSettings.commitItems();
     },
     setTheme(theme: string, origin?: { x: number; y: number }) {
