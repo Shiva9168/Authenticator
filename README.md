@@ -13,8 +13,6 @@ Maintained fork of [Authenticator-Extension/Authenticator](https://github.com/Au
 [![Microsoft Edge Add-ons](https://img.shields.io/badge/Edge_Add--ons-Add_to_Edge-0078D7?style=for-the-badge&logo=microsoftedge&logoColor=white)](https://microsoftedge.microsoft.com/addons/detail/chjjndiamihccmmgehijjoipnopdniom)
 [![Firefox Add-ons](https://img.shields.io/badge/Firefox_Add--ons-Add_to_Firefox-FF7139?style=for-the-badge&logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/en-US/firefox/addon/authcycle-2fa-authenticator/)
 
-> **Note:** Chrome Web Store and Firefox Add-ons listings are currently under review. If you're using a Chromium-based browser, you can install now from [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/chjjndiamihccmmgehijjoipnopdniom) or [GitHub Releases](https://github.com/Shiva9168/Authenticator/releases).
-
 Manual / offline `.zip` packages are also available on [GitHub Releases](https://github.com/Shiva9168/Authenticator/releases).
 
 ## Features
