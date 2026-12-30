@@ -2236,3 +2236,104 @@ body > .entry.entry-dragging {
     }
   }
 }
+
+// First-run / Empty Vault Onboarding
+.onboarding-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  margin: 16px 14px;
+  padding: 24px 18px 20px;
+  border-radius: 12px;
+  background: var(--bw-bg-secondary);
+  border: 1px solid var(--bw-border-base);
+}
+
+.onboarding-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: var(--bw-bg-tertiary);
+  color: var(--bw-fg-heading);
+
+  svg {
+    width: 22px;
+    height: 22px;
+    fill: currentColor;
+  }
+}
+
+.onboarding-title {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--bw-fg-heading);
+}
+
+.onboarding-desc {
+  margin: 0 0 18px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--bw-fg-body);
+}
+
+.onboarding-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 14px;
+}
+
+.onboarding-btn {
+  width: 100%;
+  padding: 9px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--bw-border-base);
+  background: var(--bw-bg-primary);
+  color: var(--bw-fg-heading);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease,
+    transform 120ms ease;
+
+  &:hover {
+    background: var(--bw-bg-quaternary);
+    border-color: var(--bw-border-strong);
+  }
+
+  &:active {
+    transform: scale(0.985);
+  }
+}
+
+.onboarding-btn-primary {
+  background: var(--bw-brand);
+  border-color: var(--bw-brand);
+  color: var(--bw-brand-fg);
+  font-weight: 600;
+
+  &:hover {
+    background: var(--bw-brand-hover);
+    border-color: var(--bw-brand-hover);
+  }
+}
+
+.onboarding-link {
+  font-size: 12.5px;
+  color: var(--bw-fg-muted);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--bw-fg-heading);
+    text-decoration: underline;
+  }
+}

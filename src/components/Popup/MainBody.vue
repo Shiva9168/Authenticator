@@ -89,15 +89,7 @@
           v-bind:entry="entry"
           v-bind:tabindex="getTabindex(entry)"
         />
-        <div class="no-entry" v-if="entries.length === 0">
-          <IconKey />
-          <p>
-            {{ i18n.no_entires }}
-            <a href="#" v-on:click="openLink(quickstartUrl)">{{
-              i18n.learn_more
-            }}</a>
-          </p>
-        </div>
+        <Onboarding v-if="entries.length === 0" />
       </div>
     </Transition>
   </div>
@@ -106,7 +98,6 @@
 import { defineComponent } from "vue";
 import { mapState } from "pinia";
 import Sortable from "sortablejs";
-import { APP_LINKS } from "../../config/links";
 import { OTPEntry } from "../../models/otp";
 import { EntryStorage } from "../../models/storage";
 import { useAccountsStore } from "../../store/Accounts";
@@ -115,8 +106,7 @@ import { useCurrentViewStore } from "../../store/CurrentView";
 import { useStyleStore } from "../../store/Style";
 
 import EntryComponent from "./EntryComponent.vue";
-
-import IconKey from "../../../svg/key-solid.svg";
+import Onboarding from "./Onboarding.vue";
 
 export default defineComponent({
   name: "MainBody",
@@ -130,7 +120,6 @@ export default defineComponent({
     return {
       searchText: "",
       sortable: null as Sortable | null,
-      quickstartUrl: APP_LINKS.quickstart,
     };
   },
   computed: {
@@ -313,8 +302,7 @@ export default defineComponent({
   },
   components: {
     EntryComponent,
-    // IconPlus,
-    IconKey,
+    Onboarding,
   },
 });
 </script>
