@@ -1,5 +1,6 @@
 import { getCredentials } from "./models/credentials";
 import { APP_LINKS } from "./config/links";
+import { decodeQrDataUrlRegion } from "./models/qr-decode";
 import { Encryption } from "./models/encryption";
 import { BrowserStorage, EntryStorage, ManagedStorage } from "./models/storage";
 import { Dropbox, Drive, OneDrive, revokeDropboxToken } from "./models/backup";
@@ -123,28 +124,20 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }
       contentTab = sender.tab;
       const url = await getCapture(sender.tab);
-      const info =
+      const region =
         message.info && typeof message.info === "object"
-          ? { ...message.info, url }
-          : { url };
-      await chrome.storage.session.set({ totpCaptureTabId: sender.tab.id });
-      chrome.tabs.sendMessage(sender.tab.id, {
-        action: "sendCaptureUrl",
-        info,
-      });
-    } else if (message.action === "getTotp") {
-      if (!sender.tab || !sender.tab.id) {
-        return;
-      }
-      const { totpCaptureTabId } = await chrome.storage.session.get(
-        "totpCaptureTabId"
-      );
-      if (totpCaptureTabId !== sender.tab.id) {
-        return;
-      }
-      await chrome.storage.session.remove("totpCaptureTabId");
-      if (typeof message.info === "string") {
-        getTotp(message.info, false, sender.tab.id);
+          ? message.info
+          : undefined;
+      try {
+        const decoded = await decodeQrDataUrlRegion(url, region);
+        await getTotp(
+          decoded ?? "error decoding QR Code",
+          false,
+          sender.tab.id
+        );
+      } catch (error) {
+        console.error("QR decode failed", error);
+        await getTotp("error decoding QR Code", false, sender.tab.id);
       }
     } else if (["dropbox", "drive", "onedrive"].indexOf(message.action) > -1) {
       if (!isExtensionPage) {
