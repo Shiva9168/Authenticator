@@ -31,7 +31,7 @@
 </template>
 <script lang="ts">
 import { defineComponent } from "vue";
-import { Dropbox } from "../../models/backup";
+import { Dropbox, revokeDropboxToken } from "../../models/backup";
 import { Encryption } from "../../models/encryption";
 import { UserSettings } from "../../models/settings";
 import { useAccountsStore } from "../../store/Accounts";
@@ -83,16 +83,7 @@ export default defineComponent({
       await UserSettings.updateItems();
       const token = UserSettings.items.dropboxToken;
       if (token) {
-        try {
-          await fetch("https://api.dropboxapi.com/2/auth/token/revoke", {
-            method: "POST",
-            headers: {
-              Authorization: "Bearer " + token,
-            },
-          });
-        } catch {
-          // ignore network error on revoke
-        }
+        await revokeDropboxToken(token);
       }
       await UserSettings.removeItem(`${service}Token`);
       useBackupStore().setToken({ service, value: false });

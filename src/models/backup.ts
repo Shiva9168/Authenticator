@@ -20,6 +20,22 @@ async function fetchWithTimeout(
   }
 }
 
+export async function revokeDropboxToken(token: string): Promise<void> {
+  if (!token) {
+    return;
+  }
+  try {
+    await fetchWithTimeout("https://api.dropboxapi.com/2/auth/token/revoke", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+      },
+    });
+  } catch {
+    // ignore network error on revoke
+  }
+}
+
 export class Dropbox implements BackupProvider {
   private async getToken() {
     await UserSettings.updateItems();

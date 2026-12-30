@@ -2,7 +2,7 @@ import { getCredentials } from "./models/credentials";
 import { APP_LINKS } from "./config/links";
 import { Encryption } from "./models/encryption";
 import { BrowserStorage, EntryStorage, ManagedStorage } from "./models/storage";
-import { Dropbox, Drive, OneDrive } from "./models/backup";
+import { Dropbox, Drive, OneDrive, revokeDropboxToken } from "./models/backup";
 import {
   getSiteNameFromTab,
   getMatchedEntries,
@@ -398,6 +398,10 @@ async function getBackupToken(service: string) {
         const accessToken = getParam("access_token");
         if (accessToken && service === "dropbox") {
           await UserSettings.updateItems();
+          const oldToken = UserSettings.items.dropboxToken;
+          if (oldToken && oldToken !== accessToken) {
+            await revokeDropboxToken(oldToken);
+          }
           UserSettings.items.dropboxToken = accessToken;
           await UserSettings.commitItems();
           await uploadBackup("dropbox");
@@ -432,6 +436,10 @@ async function getBackupToken(service: string) {
             const res = await response.json();
             if (res.access_token) {
               await UserSettings.updateItems();
+              const oldToken = UserSettings.items.dropboxToken;
+              if (oldToken && oldToken !== res.access_token) {
+                await revokeDropboxToken(oldToken);
+              }
               UserSettings.items.dropboxToken = res.access_token;
               await UserSettings.commitItems();
               await uploadBackup("dropbox");
