@@ -299,6 +299,18 @@ export class EntryStorage {
       storageItem.pinned = true;
     }
 
+    if (entry.group && entry.group.trim()) {
+      storageItem.group = entry.group.trim();
+    }
+
+    if (entry.note && entry.note.trim()) {
+      storageItem.note = entry.note.trim();
+    }
+
+    if (entry.icon && entry.icon.trim()) {
+      storageItem.icon = entry.icon.trim();
+    }
+
     if (entry.type === OTPType.hotp || entry.type === OTPType.hhex) {
       storageItem.counter = entry.counter;
     }
@@ -531,6 +543,9 @@ export class EntryStorage {
         digits: number;
         algorithm: OTPAlgorithm;
         pinned: boolean;
+        group?: string;
+        note?: string;
+        icon?: string;
       } = {
         type: parseOTPType(data[hash].type),
         index: data[hash].index || 0,
@@ -543,6 +558,9 @@ export class EntryStorage {
         digits: data[hash].digits || 6,
         algorithm: parseOTPAlgorithm(rawAlgorithm),
         pinned: data[hash].pinned || false,
+        group: data[hash].group?.trim() || undefined,
+        note: data[hash].note?.trim() || undefined,
+        icon: data[hash].icon?.trim() || undefined,
         hash: data[hash].hash || hash,
       };
 
@@ -721,6 +739,9 @@ export class EntryStorage {
         // @ts-expect-error - it's fine if this ends up undefined
         algorithm: OTPAlgorithm[entryData.algorithm],
         pinned: entryData.pinned,
+        group: entryData.group?.trim() || undefined,
+        note: entryData.note?.trim() || undefined,
+        icon: entryData.icon?.trim() || undefined,
       });
 
       data.push(entry);

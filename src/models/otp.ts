@@ -59,6 +59,9 @@ export class OTPEntry implements OTPEntryInterface {
   digits: number;
   algorithm: OTPAlgorithm;
   pinned: boolean;
+  group?: string;
+  note?: string;
+  icon?: string;
   encryption?: EncryptionInterface;
   encData?: string;
   encSecret?: string;
@@ -80,6 +83,9 @@ export class OTPEntry implements OTPEntryInterface {
           digits?: number;
           algorithm?: OTPAlgorithm;
           pinned?: boolean;
+          group?: string;
+          note?: string;
+          icon?: string;
         }
       | {
           encrypted: true;
@@ -153,6 +159,15 @@ export class OTPEntry implements OTPEntryInterface {
     } else {
       this.pinned = false;
     }
+    if (entry.group && entry.group.trim()) {
+      this.group = entry.group.trim();
+    }
+    if (entry.note && entry.note.trim()) {
+      this.note = entry.note.trim();
+    }
+    if (entry.icon && entry.icon.trim()) {
+      this.icon = entry.icon.trim();
+    }
     if (this.type === OTPType.totp && entry.period) {
       this.period = entry.period;
     } else {
@@ -214,6 +229,9 @@ export class OTPEntry implements OTPEntryInterface {
     this.issuer = decryptedData.issuer || "";
     this.period = decryptedData.period || 30;
     this.pinned = decryptedData.pinned || false;
+    this.group = decryptedData.group?.trim() || undefined;
+    this.note = decryptedData.note?.trim() || undefined;
+    this.icon = decryptedData.icon?.trim() || undefined;
     this.secret = decryptedData.secret;
     this.type =
       OTPType[decryptedData.type as keyof typeof OTPType] || OTPType.totp;

@@ -165,6 +165,26 @@ function isMatchedEntry(
   return false;
 }
 
+export function matchesSearchQuery(
+  entry: {
+    issuer?: string;
+    account?: string;
+    group?: string;
+    note?: string;
+  },
+  rawQuery: string
+): boolean {
+  const query = rawQuery.trim().toLowerCase();
+  if (!query) {
+    return true;
+  }
+  const tokens = query.split(/\s+/);
+  const haystack = `${entry.issuer || ""} ${entry.account || ""} ${
+    entry.group || ""
+  } ${entry.note || ""}`.toLowerCase();
+  return tokens.every((token) => haystack.includes(token));
+}
+
 export async function getCurrentTab() {
   const currentWindow = await chrome.windows.getCurrent();
   const queryOptions = { active: true, windowId: currentWindow.id };
