@@ -707,6 +707,48 @@ export default defineComponent({
         .querySelector<HTMLLinkElement>(`.entry:nth-child(${lastIndex + 1})`)
         ?.focus();
     },
+    onQuickCopyKeydown(event: KeyboardEvent) {
+      if (
+        this.isEditing ||
+        !this.initComplete ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey
+      ) {
+        return;
+      }
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (!/^[1-9]$/.test(event.key)) {
+        return;
+      }
+      const container = this.$refs.entriesContainer as HTMLElement | undefined;
+      if (!container) {
+        return;
+      }
+      const visibleEntries = Array.from(
+        container.querySelectorAll<HTMLElement>('[data-x-role="entry"]')
+      ).filter((el) => {
+        if (el.closest(".group-collapse.collapsed")) {
+          return false;
+        }
+        return el.offsetParent !== null;
+      });
+      const entryEl = visibleEntries[Number(event.key) - 1];
+      if (!entryEl) {
+        return;
+      }
+      event.preventDefault();
+      entryEl.click();
+    },
     destroySortables() {
       for (const s of this.sortables) {
         s.destroy();
@@ -830,6 +872,7 @@ export default defineComponent({
     this.initSortable();
     document.addEventListener("click", this.closeGroupMenu);
     document.addEventListener("keydown", this.onGroupMenuKeydown);
+    document.addEventListener("keydown", this.onQuickCopyKeydown);
     window.addEventListener(
       "authcycle:close-entry-menus",
       this.onOtherMenuOpen
@@ -839,6 +882,7 @@ export default defineComponent({
     this.destroySortables();
     document.removeEventListener("click", this.closeGroupMenu);
     document.removeEventListener("keydown", this.onGroupMenuKeydown);
+    document.removeEventListener("keydown", this.onQuickCopyKeydown);
     window.removeEventListener(
       "authcycle:close-entry-menus",
       this.onOtherMenuOpen

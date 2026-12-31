@@ -129,6 +129,13 @@
         </a-select-input>
       </details>
     </template>
+    <div
+      v-if="duplicateWarning"
+      class="bw-callout callout-warning duplicate-account-warning"
+      role="status"
+    >
+      {{ duplicateWarning }}
+    </div>
     <a-button
       type="small"
       @click="editingEntry ? saveEdit() : addNewAccount()"
@@ -198,6 +205,47 @@ export default defineComponent({
         (useAccountsStore().entries.find((e) => e.hash === hash) as OTPEntry) ||
         null
       );
+    },
+    duplicateWarning(): string {
+      if (this.editingEntry) {
+        return "";
+      }
+      const entries = useAccountsStore().entries;
+      const cleanSecret = this.newAccount.secret
+        .replace(/\s+/g, "")
+        .toUpperCase();
+      const cleanIssuer = this.newAccount.issuer.trim().toLowerCase();
+      const cleanAccount = this.newAccount.account.trim().toLowerCase();
+
+      if (
+        cleanSecret.length >= 16 &&
+        entries.some(
+          (e) =>
+            (e.secret || "").replace(/\s+/g, "").toUpperCase() === cleanSecret
+        )
+      ) {
+        return (
+          this.i18n.duplicate_secret_warning ||
+          "An account with this secret already exists in your vault."
+        );
+      }
+
+      if (
+        cleanIssuer &&
+        cleanAccount &&
+        entries.some(
+          (e) =>
+            (e.issuer || "").split("::")[0].trim().toLowerCase() ===
+              cleanIssuer &&
+            (e.account || "").trim().toLowerCase() === cleanAccount
+        )
+      ) {
+        return (
+          this.i18n.duplicate_account_warning ||
+          "An account with this issuer and account name already exists."
+        );
+      }
+      return "";
     },
     secretError(): string {
       if (!this.secretTouched) {
