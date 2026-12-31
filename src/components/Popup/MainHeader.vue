@@ -8,17 +8,22 @@
       <button
         type="button"
         class="icon"
-        id="i-sync"
-        v-bind:title="i18n.backup"
-        v-bind:aria-label="i18n.backup"
-        v-on:click="openBackupTab()"
-        v-show="
-          (dropboxToken || driveToken || oneDriveToken) &&
-          !style.isEditing &&
-          activeTab === 'vault'
-        "
+        id="i-popout"
+        v-bind:title="i18n.popout_window"
+        v-bind:aria-label="i18n.popout_window"
+        v-on:click="popOut()"
+        v-show="!style.isEditing && !isPopup() && activeTab === 'vault'"
       >
-        <IconSync />
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <path
+            d="M14 5h5v5m0-5-7 7M10 6H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-3"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.9"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
       </button>
       <button
         type="button"
@@ -55,15 +60,20 @@
       </button>
       <button
         type="button"
-        class="icon"
+        class="icon icon-morph-btn"
+        :class="{ 'is-editing': style.isEditing }"
         id="i-edit"
         v-bind:title="i18n.edit"
         v-bind:aria-label="i18n.edit"
         v-show="activeTab === 'vault'"
         v-on:click="editEntry()"
       >
-        <IconCheck v-if="style.isEditing" />
-        <IconPencil v-else />
+        <span class="morph-layer morph-pencil" aria-hidden="true">
+          <IconPencil />
+        </span>
+        <span class="morph-layer morph-check" aria-hidden="true">
+          <IconCheck />
+        </span>
       </button>
     </div>
   </header>
@@ -85,7 +95,6 @@ import { useNotificationStore } from "../../store/Notification";
 
 // Icons
 import IconLock from "../../../svg/lock.svg";
-import IconSync from "../../../svg/sync.svg";
 import IconScan from "../../../svg/scan.svg";
 import IconPencil from "../../../svg/pencil.svg";
 import IconCheck from "../../../svg/check.svg";
@@ -207,7 +216,6 @@ export default defineComponent({
   },
   components: {
     IconLock,
-    IconSync,
     IconScan,
     IconPencil,
     IconCheck,

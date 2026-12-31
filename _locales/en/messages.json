@@ -268,6 +268,38 @@
                                      "message":  "Your organization requires a password before adding or importing accounts.",
                                      "description":  "Error shown when enforcePassword policy blocks adding or importing accounts without a password."
                                  },
+    "popout_window":  {
+                          "message":  "Open in separate window",
+                          "description":  "Header button to pop out popup into a standalone window."
+                      },
+    "sort_manual":  {
+                        "message":  "Manual order",
+                        "description":  "Sort mode label."
+                    },
+    "sort_az":  {
+                    "message":  "A–Z",
+                    "description":  "Sort mode label."
+                },
+    "sort_za":  {
+                    "message":  "Z–A",
+                    "description":  "Sort mode label."
+                },
+    "undo":  {
+                 "message":  "Undo",
+                 "description":  "Undo button in delete toast."
+             },
+    "deleted_entry":  {
+                          "message":  "Removed",
+                          "description":  "Prefix shown in Undo delete toast."
+                      },
+    "copy_account":  {
+                         "message":  "Copy account",
+                         "description":  "Menu item to copy account name."
+                     },
+    "more_actions":  {
+                         "message":  "More actions",
+                         "description":  "ARIA label for per-entry overflow menu button."
+                     },
     "local_passphrase_warning":  {
                                      "message":  "Your password is stored locally, please change it in Security settings immediately.",
                                      "description":  "localStorage password warning."
@@ -617,5 +649,83 @@
                                 },
     "capture_unsupported_url":  {
                                     "message":  "QR scanning is not supported on this page. Open a webpage or use Import QR Images."
-                                }
+                                },
+    "group":  {
+                  "message":  "Group"
+              },
+    "note":  {
+                 "message":  "Note"
+             },
+    "icon":  {
+                 "message":  "Icon"
+             },
+    "all_groups":  {
+                       "message":  "All"
+                   },
+    "ungrouped":  {
+                      "message":  "Ungrouped"
+                  },
+    "move_to_group":  {
+                          "message":  "Move to group"
+                      },
+    "no_group":  {
+                     "message":  "No group"
+                 },
+    "rename_group":  {
+                         "message":  "Rename group"
+                     },
+    "move_up":  {
+                    "message":  "Move up"
+                },
+    "move_down":  {
+                      "message":  "Move down"
+                  },
+    "ungroup":  {
+                    "message":  "Ungroup"
+                },
+    "ungrouped_notice":  {
+                             "message":  "Ungrouped"
+                         },
+    "prefs_appearance":  {
+                             "message":  "Appearance"
+                         },
+    "prefs_behavior":  {
+                           "message":  "Behavior"
+                       },
+    "prefs_security":  {
+                           "message":  "Security \u0026 Sync"
+                       },
+    "hide_codes":  {
+                       "message":  "Hide Codes"
+                   },
+    "default_sort":  {
+                         "message":  "Default Sort"
+                     },
+    "expand_all_groups":  {
+                              "message":  "Expand all groups"
+                          },
+    "collapse_all_groups":  {
+                                "message":  "Collapse all groups"
+                            },
+    "sync_unencrypted_warning":  {
+                                     "message":  "No vault password is set. Enabling Browser Sync will store your accounts unencrypted in browser sync storage. Continue anyway?"
+                                 },
+    "copied_no_autofill_match":  {
+                                     "message":  "Copied (site didn\u0027t match for autofill)"
+                                 },
+    "no_search_results":  {
+                              "message":  "No accounts match"
+                          },
+    "show_all_groups":  {
+                            "message":  "Show all groups"
+                        },
+    "timer_style":  {
+                        "message":  "Timer Style"
+                    },
+    "timer_style_ring":  {
+                             "message":  "Ring"
+                         },
+    "timer_style_bar":  {
+                            "message":  "Bar"
+                        }
 }

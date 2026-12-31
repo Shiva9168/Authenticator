@@ -170,15 +170,26 @@ export default defineComponent({
       this.mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
       this.mediaQuery.addEventListener("change", this.onColorSchemeChange);
     }
+    if (typeof window !== "undefined") {
+      window.addEventListener("beforeunload", this.onBeforeUnload);
+    }
     this.bindElasticScroll();
   },
   beforeUnmount() {
     if (this.mediaQuery) {
       this.mediaQuery.removeEventListener("change", this.onColorSchemeChange);
     }
+    if (typeof window !== "undefined") {
+      window.removeEventListener("beforeunload", this.onBeforeUnload);
+    }
     this.detachElasticScroll?.();
   },
   methods: {
+    onBeforeUnload() {
+      const store = useAccountsStore();
+      void store.flushPendingDelete();
+      void store.flushPendingUngroup();
+    },
     syncRootAttributes() {
       if (typeof document === "undefined") {
         return;

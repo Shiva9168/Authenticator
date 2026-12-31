@@ -10,7 +10,7 @@
         type="password"
         v-model="password"
         @enter="applyPassphrase()"
-        :class="{ badInput: wrongPassword }"
+        :class="{ badInput: wrongPassword, 'anim-headshake': shakeActive }"
         :autofocus="true"
       />
       <label class="warning bw-callout callout-danger" v-show="wrongPassword">{{
@@ -34,6 +34,8 @@ export default defineComponent({
   data: function () {
     return {
       password: "",
+      shakeActive: false,
+      shakeTimer: null as ReturnType<typeof setTimeout> | null,
     };
   },
   computed: {
@@ -41,10 +43,30 @@ export default defineComponent({
       return useAccountsStore().wrongPassword;
     },
   },
+  beforeUnmount() {
+    if (this.shakeTimer) {
+      clearTimeout(this.shakeTimer);
+    }
+  },
   methods: {
+    triggerShake() {
+      this.shakeActive = false;
+      requestAnimationFrame(() => {
+        this.shakeActive = true;
+        if (this.shakeTimer) {
+          clearTimeout(this.shakeTimer);
+        }
+        this.shakeTimer = setTimeout(() => {
+          this.shakeActive = false;
+        }, 420);
+      });
+    },
     async applyPassphrase() {
       await useAccountsStore().applyPassphrase(this.password);
       this.password = "";
+      if (useAccountsStore().wrongPassword) {
+        this.triggerShake();
+      }
       const firstEntry = document.querySelector(
         ".entry[tabindex='0']"
       ) as HTMLElement;

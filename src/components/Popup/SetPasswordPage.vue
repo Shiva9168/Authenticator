@@ -26,7 +26,7 @@
     <span class="warning" v-show="Boolean(confirmMismatchError)">{{
       confirmMismatchError
     }}</span>
-    <div v-show="!enforcePassword">
+    <div class="security-actions" v-show="!enforcePassword">
       <a-button
         id="security-save"
         class="button-primary"
@@ -34,7 +34,11 @@
       >
         {{ i18n.ok }}
       </a-button>
-      <a-button id="security-remove" @click="removePassphrase()">
+      <a-button
+        id="security-remove"
+        class="button-danger-outline"
+        @click="removePassphrase()"
+      >
         {{ i18n.remove }}
       </a-button>
     </div>

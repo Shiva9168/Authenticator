@@ -92,8 +92,11 @@ export default defineComponent({
           : this.info;
       switch (target) {
         case "AddMethodPage":
-        case "AddAccountPage":
           return this.i18n.add_code;
+        case "AddAccountPage":
+          return useCurrentViewStore().editingEntryHash
+            ? this.i18n.edit || "Edit"
+            : this.i18n.add_code;
         case "SetPasswordPage":
           return this.i18n.security;
         case "PreferencesPage":
@@ -115,6 +118,7 @@ export default defineComponent({
   },
   methods: {
     hideInfo() {
+      useCurrentViewStore().setEditingEntryHash("");
       useStyleStore().hideInfo();
     },
     bindElastic() {

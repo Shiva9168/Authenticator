@@ -21,6 +21,44 @@
       </div>
     </div>
 
+    <!-- UNDO DELETE / UNGROUP TOAST -->
+    <Transition name="undo-slide">
+      <div
+        v-if="pendingDelete"
+        :key="`del-${pendingDelete.entry.hash}`"
+        class="undo-toast"
+        :class="{ 'is-popout': isPopup }"
+        role="status"
+      >
+        <span class="undo-toast-text">
+          {{ i18n.deleted_entry || "Removed" }}
+          {{ pendingDelete.entry.issuer || pendingDelete.entry.account }}
+        </span>
+        <button type="button" class="undo-toast-btn" @click="undoDelete()">
+          {{ i18n.undo || "Undo" }}
+        </button>
+        <span class="undo-toast-bar" aria-hidden="true"></span>
+      </div>
+      <div
+        v-else-if="pendingUngroup"
+        :key="`ungroup-${pendingUngroup.groupName}`"
+        class="undo-toast"
+        :class="{ 'is-popout': isPopup }"
+        role="status"
+      >
+        <span class="undo-toast-text">
+          {{ i18n.ungrouped_notice || "Ungrouped" }}
+          "{{ pendingUngroup.groupName }}" ({{
+            pendingUngroup.entryHashes.length
+          }})
+        </span>
+        <button type="button" class="undo-toast-btn" @click="undoUngroup()">
+          {{ i18n.undo || "Undo" }}
+        </button>
+        <span class="undo-toast-bar" aria-hidden="true"></span>
+      </div>
+    </Transition>
+
     <!-- OVERLAY -->
     <div
       id="overlay"
@@ -33,6 +71,7 @@
 import { defineComponent } from "vue";
 import { mapState } from "pinia";
 import { useNotificationStore } from "../../store/Notification";
+import { useAccountsStore } from "../../store/Accounts";
 
 export default defineComponent({
   computed: {
@@ -41,8 +80,19 @@ export default defineComponent({
       "messageIdle",
       "confirmMessage",
     ]),
+    ...mapState(useAccountsStore, ["pendingDelete", "pendingUngroup"]),
+    isPopup(): boolean {
+      const params = new URLSearchParams(document.location.search.substring(1));
+      return params.get("popup") !== null;
+    },
   },
   methods: {
+    undoDelete() {
+      useAccountsStore().undoDelete();
+    },
+    undoUngroup() {
+      useAccountsStore().undoUngroup();
+    },
     closeAlert() {
       useNotificationStore().closeAlert();
     },
