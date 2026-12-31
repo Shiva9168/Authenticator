@@ -167,10 +167,13 @@ async function init() {
   }
 
   const query = new URLSearchParams(document.location.search.substring(1));
+  if (query.get("sidepanel") === "1") {
+    document.documentElement.classList.add("is-sidepanel");
+    document.body.classList.add("is-sidepanel");
+  }
   if (query.get("popup")) {
-    const zoom = Number(UserSettings.items.zoom) / 100 || 1;
-    const correctHeight = 540 * zoom;
-    const correctWidth = 360 * zoom;
+    const correctHeight = 540;
+    const correctWidth = 360;
     if (
       window.innerHeight !== correctHeight ||
       window.innerWidth !== correctWidth

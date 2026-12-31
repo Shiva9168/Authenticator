@@ -27,24 +27,6 @@
         </option>
       </a-select-input>
       <a-toggle-input :label="i18n.compact_mode" v-model="compactMode" />
-      <a-select-input :label="i18n.popup_width" v-model="popupWidth">
-        <option value="360">{{ i18n.popup_width_compact }}</option>
-        <option value="420">{{ i18n.popup_width_default }}</option>
-        <option value="500">{{ i18n.popup_width_wide }}</option>
-      </a-select-input>
-      <a-select-input :label="i18n.scale" v-model="zoom">
-        <option value="125">125%</option>
-        <option value="100">100%</option>
-        <option value="90">90%</option>
-        <option value="80">80%</option>
-        <option value="67">67%</option>
-        <option value="57">57%</option>
-        <option value="50">50%</option>
-        <option value="40">40%</option>
-        <option value="33">33%</option>
-        <option value="25">25%</option>
-        <option value="20">20%</option>
-      </a-select-input>
     </section>
 
     <section class="prefs-section">
@@ -138,22 +120,6 @@ import { useAccountsStore } from "../../store/Accounts";
 
 export default defineComponent({
   computed: {
-    zoom: {
-      get(): number {
-        return useMenuStore().zoom;
-      },
-      set(zoom: number) {
-        useMenuStore().setZoom(zoom);
-      },
-    },
-    popupWidth: {
-      get(): number {
-        return useMenuStore().popupWidth;
-      },
-      set(width: number | string) {
-        useMenuStore().setPopupWidth(Number(width) || 360);
-      },
-    },
     useAutofill: {
       get(): boolean {
         return useMenuStore().useAutofill;

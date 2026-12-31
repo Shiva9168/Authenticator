@@ -123,7 +123,7 @@ export class Dropbox implements BackupProvider {
       if (res.email) {
         return res.email;
       }
-      console.error("Could not find email in response.", res);
+      console.error("Could not find email in response.");
       return "Error: res.email was undefined.";
     } catch (e) {
       console.error(e);

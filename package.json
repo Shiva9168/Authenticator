@@ -28,6 +28,7 @@
     "@types/chai": "^4.2.14",
     "@types/chrome": "^0.0.266",
     "@types/jsdom": "^30.0.0",
+    "@types/lodash": "^4.14.166",
     "@types/mocha": "^10.0.6",
     "@types/sinon": "^17.0.2",
     "@types/sinon-chai": "^3.2.12",
@@ -65,7 +66,6 @@
   },
   "dependencies": {
     "@noble/hashes": "^2.5.0",
-    "@types/lodash": "^4.14.166",
     "@zxing/library": "^0.23.0",
     "node-gost-crypto": "^1.0.2",
     "pinia": "^2.3.0",

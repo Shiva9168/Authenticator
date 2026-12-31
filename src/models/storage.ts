@@ -23,7 +23,6 @@ export class BrowserStorage {
     return UserSettings.items.storageLocation || StorageLocation.Local;
   }
 
-  // TODO: promise this
   static async get() {
     const storageLocation = await this.getStorageLocation();
     const removeOtherData = function (items: Record<string, unknown>): void {
@@ -277,7 +276,7 @@ export class EntryStorage {
       secret = entry.secret;
     } else {
       secret = "";
-      console.warn("Invalid entry", entry);
+      console.warn("Invalid entry", entry?.hash);
     }
 
     let encrypted = entry.encryption?.getEncryptionStatus() || false;
@@ -359,7 +358,7 @@ export class EntryStorage {
         index: entry.index,
       };
     } else if (encrypted) {
-      console.error("Could not encrypt malformed entry: ", entry);
+      console.error("Could not encrypt malformed entry:", entry?.hash);
     }
 
     return storageItem;
@@ -525,7 +524,9 @@ export class EntryStorage {
       // never trust data import from user
       // data must be decrypted before calling this method
       if (!data[hash].secret || data[hash].encrypted) {
-        // TODO: we need give a failed warning
+        console.warn(
+          `Skipping imported entry "${hash}": missing secret or still encrypted.`
+        );
         continue;
       }
 

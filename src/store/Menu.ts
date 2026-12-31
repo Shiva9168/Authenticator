@@ -4,20 +4,17 @@ import { UserSettings } from "../models/settings";
 import { ManagedStorage } from "../models/storage";
 import { resolveTheme } from "../utils";
 
-function normalizePopupWidth(rawWidth?: number): number {
-  const num = Number(rawWidth);
-  if (num === 420 || num === 500) {
-    return num;
+function resetPopupSize() {
+  const search = document.location?.search?.substring(1) || "";
+  const isSidePanel = new URLSearchParams(search).get("sidepanel") === "1";
+  if (isSidePanel) {
+    document.documentElement.style.setProperty("--bw-popup-width", "100%");
+    document.documentElement.style.setProperty("--bw-popup-scale", "1");
+  } else {
+    document.documentElement.style.setProperty("--bw-popup-width", "360px");
+    document.documentElement.style.setProperty("--bw-popup-scale", "1");
   }
-  return 360;
-}
-
-function resizePopup(zoom: number, popupWidth = 360) {
-  const width = normalizePopupWidth(popupWidth);
-  const scale = zoom > 0 ? zoom / 100 : 1;
-  document.documentElement.style.setProperty("--bw-popup-width", `${width}px`);
-  document.documentElement.style.setProperty("--bw-popup-scale", `${scale}`);
-  // Clear any legacy body margin/transform hacks for Firefox/Edge compatibility
+  // Clear any legacy body margin/transform styles for Firefox/Edge compatibility
   document.body.style.marginBottom = "";
   document.body.style.marginRight = "";
   document.body.style.transform = "";
@@ -41,8 +38,6 @@ function normalizeTimerStyle(raw?: string): "ring" | "bar" {
 export const useMenuStore = defineStore("menu", {
   state: () => ({
     version: chrome.runtime.getManifest()?.version || "0.0.0",
-    zoom: 100,
-    popupWidth: 360,
     useAutofill: false,
     smartFilter: false,
     enableContextMenu: false,
@@ -67,8 +62,6 @@ export const useMenuStore = defineStore("menu", {
       await UserSettings.updateItems();
 
       this.version = chrome.runtime.getManifest()?.version || "0.0.0";
-      this.zoom = Number(UserSettings.items.zoom) || 100;
-      this.popupWidth = normalizePopupWidth(UserSettings.items.popupWidth);
       this.useAutofill = UserSettings.items.autofill === true;
       this.smartFilter = UserSettings.items.smartFilter === true;
       this.enableContextMenu = UserSettings.items.enableContextMenu === true;
@@ -95,20 +88,7 @@ export const useMenuStore = defineStore("menu", {
         "passwordPolicyHint"
       );
 
-      resizePopup(this.zoom, this.popupWidth);
-    },
-    setZoom(zoom: number) {
-      this.zoom = zoom;
-      UserSettings.items.zoom = zoom;
-      UserSettings.commitItems();
-      resizePopup(zoom, this.popupWidth);
-    },
-    setPopupWidth(width: number) {
-      const normalized = normalizePopupWidth(width);
-      this.popupWidth = normalized;
-      UserSettings.items.popupWidth = normalized;
-      UserSettings.commitItems();
-      resizePopup(this.zoom, normalized);
+      resetPopupSize();
     },
     setAutofill(useAutofill: boolean) {
       this.useAutofill = useAutofill;
