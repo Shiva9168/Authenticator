@@ -1,13 +1,116 @@
 <template>
-  <div>
-    <a-file-input
-      button-type="file"
-      accept="application/json, text/plain"
-      v-if="!getFilePassphrase"
-      @change="importFile($event, true)"
-      :label="i18n.import_backup_file"
-    />
+  <div class="file-import">
+    <template v-if="!getFilePassphrase">
+      <label
+        class="dropzone"
+        :class="{ dragover: isDragover }"
+        @dragover.prevent="isDragover = true"
+        @dragleave.prevent="isDragover = false"
+        @drop.prevent="onDropFile($event)"
+      >
+        <input
+          type="file"
+          class="dropzone-input"
+          accept="application/json, text/plain"
+          @change="importFile($event, true)"
+        />
+        <div class="dropzone-icon" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.9"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M12 3v12" />
+            <polyline points="7 8 12 3 17 8" />
+            <path d="M5 21h14" />
+          </svg>
+        </div>
+        <div class="dropzone-text">
+          <div class="dropzone-title">
+            {{ i18n.import_drop_file || "Drop a backup file here" }}
+          </div>
+          <div class="dropzone-hint">
+            {{ i18n.import_file_accepts || "Supports .json and .txt backups" }}
+          </div>
+        </div>
+        <span class="dropzone-btn">{{
+          i18n.import_choose_file || "Choose file"
+        }}</span>
+      </label>
+      <div class="import-note">
+        <svg
+          viewBox="0 0 24 24"
+          width="14"
+          height="14"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="4" y="11" width="16" height="10" rx="2.5" />
+          <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+        </svg>
+        <span>{{
+          i18n.import_encrypted_note ||
+          "Encrypted backups will prompt for your password locally."
+        }}</span>
+      </div>
+    </template>
     <div class="import_file_passphrase" v-else>
+      <div v-if="selectedFileName" class="file-card">
+        <div class="file-card-icon" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.9"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M14 3v5h5" />
+            <path
+              d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9l5 5v11a2 2 0 0 1-2 2z"
+            />
+          </svg>
+        </div>
+        <div class="file-card-text">
+          <div class="file-card-name">{{ selectedFileName }}</div>
+          <div class="file-card-badge">
+            <svg
+              viewBox="0 0 24 24"
+              width="11"
+              height="11"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="4" y="11" width="16" height="10" rx="2.5" />
+              <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+            </svg>
+            {{ i18n.import_enc_required || "Password required" }}
+          </div>
+        </div>
+        <button
+          type="button"
+          class="file-card-remove"
+          :aria-label="i18n.close || 'Remove file'"
+          @click="cancelPassphrase()"
+        >
+          &times;
+        </button>
+      </div>
       <p class="error_password">{{ i18n.passphrase_info }}</p>
       <a-text-input
         :label="i18n.phrase"
@@ -84,6 +187,8 @@ export default defineComponent({
   data: function () {
     return {
       getFilePassphrase: false,
+      isDragover: false,
+      selectedFileName: "",
       passphraseResolver: null as ((value: string | null) => void) | null,
       importFilePassphrase: "",
       statusMessage: "",
@@ -155,6 +260,14 @@ export default defineComponent({
       this.statusType = type;
       this.canClose = canClose;
     },
+    onDropFile(event: DragEvent) {
+      this.isDragover = false;
+      const file = event.dataTransfer?.files?.[0];
+      if (!file) {
+        return;
+      }
+      this.processFile(file, true);
+    },
     importFile(event: Event, closeWindow: Boolean) {
       this.statusMessage = "";
       this.canClose = false;
@@ -165,102 +278,118 @@ export default defineComponent({
       const file = target.files[0];
       target.value = "";
       if (file) {
-        const reader = new FileReader();
-        let decryptedFileData: { [hash: string]: RawOTPStorage } = {};
-        reader.onload = async () => {
-          let importData: {
-            // @ts-ignore
-            key?: { enc: string; hash: string };
-            [hash: string]: RawOTPStorage | Key;
-            // Bug #557, uploaded backups were missing `key`
-            // @ts-ignore
-            enc?: string;
-            // @ts-ignore
-            hash?: string;
-          } = {};
-          let failedCount = 0;
-          let succeededCount = 0;
-          try {
-            importData = JSON.parse(reader.result as string);
-            succeededCount = Object.keys(importData).filter(
-              (key) => ["key", "enc", "hash"].indexOf(key) === -1
-            ).length;
-          } catch (e) {
-            console.warn(e);
-            const result = await getEntryDataFromOTPAuthPerLine(
-              reader.result as string
-            );
-            importData = result.exportData;
-            failedCount = result.failedCount;
-            succeededCount = result.succeededCount;
-          }
-
-          normalizeImportKeys(importData);
-
-          let requiresPassphrase = false;
-          for (const hash in importData) {
-            const possibleEntry = importData[hash];
-            if (
-              !possibleEntry ||
-              typeof possibleEntry !== "object" ||
-              possibleEntry.dataType === "Key"
-            ) {
-              // don't try to import keys as an OTPEntry
-              continue;
-            }
-
-            if (possibleEntry.keyId || possibleEntry.encrypted) {
-              requiresPassphrase = true;
-              try {
-                const oldPassphrase = await this.getOldPassphrase();
-                if (!oldPassphrase) {
-                  this.getFilePassphrase = false;
-                  this.importFilePassphrase = "";
-                  return;
-                }
-
-                decryptedFileData = await decryptBackupData(
-                  importData,
-                  oldPassphrase
-                );
-
-                break;
-              } catch {
-                break;
-              }
-            } else {
-              decryptedFileData[hash] = possibleEntry;
-            }
-          }
-          this.getFilePassphrase = false;
-          this.importFilePassphrase = "";
-          if (Object.keys(decryptedFileData).length) {
-            const counts = await countExistingUpdates(
-              decryptedFileData,
-              this.$encryption as Encryption
-            );
-            this.pendingImportData = decryptedFileData;
-            this.pendingTotalCount = Object.keys(decryptedFileData).length;
-            this.pendingUpdateCount = counts.overwriteCount;
-            this.pendingDuplicateCount = counts.duplicateTokenCount;
-            this.pendingFailedCount = failedCount;
-            this.pendingSucceededCount = succeededCount;
-            this.pendingCloseWindow = Boolean(closeWindow);
-          } else {
-            this.setStatus(
-              requiresPassphrase
-                ? this.i18n.phrase_wrong || this.i18n.migration_fail
-                : this.i18n.migration_fail,
-              "danger",
-              false
-            );
-          }
-        };
-        reader.readAsText(file, "utf8");
+        this.processFile(file, closeWindow);
       } else {
         this.setStatus(this.i18n.migration_fail, "danger", false);
       }
       return;
+    },
+    processFile(file: File, closeWindow: Boolean) {
+      this.statusMessage = "";
+      this.canClose = false;
+      this.selectedFileName = file.name;
+      const reader = new FileReader();
+      let decryptedFileData: { [hash: string]: RawOTPStorage } = {};
+      reader.onload = async () => {
+        let importData: {
+          // @ts-ignore
+          key?: { enc: string; hash: string };
+          [hash: string]: RawOTPStorage | Key;
+          // Bug #557, uploaded backups were missing `key`
+          // @ts-ignore
+          enc?: string;
+          // @ts-ignore
+          hash?: string;
+        } = {};
+        let failedCount = 0;
+        let succeededCount = 0;
+        const rawText = String(reader.result || "").trim();
+        if (rawText.startsWith("otpauth")) {
+          const result = await getEntryDataFromOTPAuthPerLine(rawText);
+          importData = result.exportData;
+          failedCount = result.failedCount;
+          succeededCount = result.succeededCount;
+        } else {
+          try {
+            importData = JSON.parse(rawText);
+            succeededCount = Object.keys(importData).filter(
+              (key) => ["key", "enc", "hash"].indexOf(key) === -1
+            ).length;
+          } catch (e) {
+            if (!(e instanceof SyntaxError)) {
+              console.warn(e);
+            }
+            const result = await getEntryDataFromOTPAuthPerLine(rawText);
+            importData = result.exportData;
+            failedCount = result.failedCount;
+            succeededCount = result.succeededCount;
+          }
+        }
+
+        normalizeImportKeys(importData);
+
+        let requiresPassphrase = false;
+        for (const hash in importData) {
+          const possibleEntry = importData[hash];
+          if (
+            !possibleEntry ||
+            typeof possibleEntry !== "object" ||
+            possibleEntry.dataType === "Key"
+          ) {
+            // don't try to import keys as an OTPEntry
+            continue;
+          }
+
+          if (possibleEntry.keyId || possibleEntry.encrypted) {
+            requiresPassphrase = true;
+            try {
+              const oldPassphrase = await this.getOldPassphrase();
+              if (!oldPassphrase) {
+                this.getFilePassphrase = false;
+                this.importFilePassphrase = "";
+                this.selectedFileName = "";
+                return;
+              }
+
+              decryptedFileData = await decryptBackupData(
+                importData,
+                oldPassphrase
+              );
+
+              break;
+            } catch {
+              break;
+            }
+          } else {
+            decryptedFileData[hash] = possibleEntry;
+          }
+        }
+        this.getFilePassphrase = false;
+        this.importFilePassphrase = "";
+        this.selectedFileName = "";
+        if (Object.keys(decryptedFileData).length) {
+          const counts = await countExistingUpdates(
+            decryptedFileData,
+            this.$encryption as Encryption
+          );
+          this.pendingImportData = decryptedFileData;
+          this.pendingTotalCount = Object.keys(decryptedFileData).length;
+          this.pendingUpdateCount = counts.overwriteCount;
+          this.pendingDuplicateCount = counts.duplicateTokenCount;
+          this.pendingFailedCount = failedCount;
+          this.pendingSucceededCount = succeededCount;
+          this.pendingCloseWindow = Boolean(closeWindow);
+        } else {
+          this.setStatus(
+            requiresPassphrase
+              ? this.i18n.phrase_wrong || this.i18n.migration_fail
+              : this.i18n.migration_fail,
+            "danger",
+            false
+          );
+        }
+      };
+      reader.readAsText(file, "utf8");
     },
     submitPassphrase() {
       if (!this.importFilePassphrase || !this.passphraseResolver) {
@@ -275,6 +404,7 @@ export default defineComponent({
       this.passphraseResolver = null;
       this.getFilePassphrase = false;
       this.importFilePassphrase = "";
+      this.selectedFileName = "";
       resolve?.(null);
     },
     getOldPassphrase(): Promise<string | null> {

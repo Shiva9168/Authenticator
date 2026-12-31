@@ -136,15 +136,25 @@ export default defineComponent({
       } = {};
       let failedCount = 0;
       let succeededCount = 0;
-      try {
-        exportData = JSON.parse(this.importCode);
-      } catch (error) {
-        console.warn(error);
-        // Maybe one-otpauth-per line text
-        const result = await getEntryDataFromOTPAuthPerLine(this.importCode);
+      const content = this.importCode.trim();
+      if (content.startsWith("otpauth")) {
+        const result = await getEntryDataFromOTPAuthPerLine(content);
         exportData = result.exportData;
         failedCount = result.failedCount;
         succeededCount = result.succeededCount;
+      } else {
+        try {
+          exportData = JSON.parse(content);
+        } catch (error) {
+          if (!(error instanceof SyntaxError)) {
+            console.warn(error);
+          }
+          // Maybe one-otpauth-per line text
+          const result = await getEntryDataFromOTPAuthPerLine(content);
+          exportData = result.exportData;
+          failedCount = result.failedCount;
+          succeededCount = result.succeededCount;
+        }
       }
 
       normalizeImportKeys(exportData);
