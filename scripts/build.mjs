@@ -110,10 +110,6 @@ if (platform === "prod") {
 }
 
 run(`${bin("sass")} sass:css`);
-fs.copyFileSync(
-  path.join(rootDir, "sass/DroidSansMono.woff2"),
-  path.join(rootDir, "css/DroidSansMono.woff2")
-);
 copyRecursive(path.join(rootDir, "sass/fonts"), path.join(rootDir, "css/fonts"));
 fs.copyFileSync(
   path.join(rootDir, "sass/mocha.css"),

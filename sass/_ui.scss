@@ -1,50 +1,65 @@
 // Hybrid Monochrome Design Tokens & Controls
 
 @font-face {
-  font-family: "Geist";
-  src: url("fonts/Geist-Regular.woff2") format("woff2");
+  font-family: "Inter";
+  src: url("fonts/Inter-Regular.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: "Geist";
-  src: url("fonts/Geist-Medium.woff2") format("woff2");
+  font-family: "Inter";
+  src: url("fonts/Inter-Medium.woff2") format("woff2");
   font-weight: 500;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: "Geist";
-  src: url("fonts/Geist-SemiBold.woff2") format("woff2");
+  font-family: "Inter";
+  src: url("fonts/Inter-SemiBold.woff2") format("woff2");
   font-weight: 600;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: "Geist Mono";
-  src: url("fonts/GeistMono-Regular.woff2") format("woff2");
-  font-weight: 400;
+  font-family: "Inter";
+  src: url("fonts/Inter-Bold.woff2") format("woff2");
+  font-weight: 700;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: "Geist Mono";
-  src: url("fonts/GeistMono-Medium.woff2") format("woff2");
+  font-family: "JetBrains Mono";
+  src: url("fonts/JetBrainsMono-Medium.woff2") format("woff2");
   font-weight: 500;
   font-style: normal;
   font-display: swap;
 }
 
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("fonts/JetBrainsMono-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("fonts/JetBrainsMono-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
-  --bw-font-sans: "Geist", "Helvetica Neue", Helvetica, Arial, system-ui,
+  --bw-font-sans: "Inter", "Helvetica Neue", Helvetica, Arial, system-ui,
     -apple-system, sans-serif;
-  --bw-font-mono: "Geist Mono", "Droid Sans Mono", Menlo, SFMono-Regular,
-    Consolas, monospace;
+  --bw-font-mono: "JetBrains Mono", Menlo, SFMono-Regular, Consolas, monospace;
 }
 
 :root,
