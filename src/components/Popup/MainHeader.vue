@@ -2,29 +2,15 @@
   <header class="header">
     <div class="header-title" v-on:dblclick="popOut()">
       <span class="brand-dot" aria-hidden="true"></span>
-      <span>{{ headerTitle }}</span>
+      <span class="header-title-slot">
+        <Transition name="header-title-morph" mode="out-in">
+          <span :key="headerTitle" class="header-title-text">{{
+            headerTitle
+          }}</span>
+        </Transition>
+      </span>
     </div>
     <div class="header-actions" v-show="!isPopup()">
-      <button
-        type="button"
-        class="icon"
-        id="i-popout"
-        v-bind:title="i18n.popout_window"
-        v-bind:aria-label="i18n.popout_window"
-        v-on:click="popOut()"
-        v-show="!style.isEditing && !isPopup() && activeTab === 'vault'"
-      >
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-          <path
-            d="M14 5h5v5m0-5-7 7M10 6H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-3"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.9"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </svg>
-      </button>
       <button
         type="button"
         class="icon"
@@ -75,6 +61,93 @@
           <IconCheck />
         </span>
       </button>
+      <div
+        class="header-more-wrap"
+        v-show="!style.isEditing && activeTab === 'vault'"
+      >
+        <button
+          type="button"
+          class="icon"
+          id="i-header-more"
+          :class="{ active: moreOpen }"
+          v-bind:title="i18n.more_actions || 'More'"
+          v-bind:aria-label="i18n.more_actions || 'More'"
+          aria-haspopup="menu"
+          :aria-expanded="moreOpen"
+          v-on:click.stop="moreOpen = !moreOpen"
+        >
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+            <circle cx="5" cy="12" r="1.8" fill="currentColor" />
+            <circle cx="12" cy="12" r="1.8" fill="currentColor" />
+            <circle cx="19" cy="12" r="1.8" fill="currentColor" />
+          </svg>
+        </button>
+        <Transition name="entry-menu-pop">
+          <div
+            v-if="moreOpen"
+            class="header-more-menu"
+            role="menu"
+            v-on:click.stop
+          >
+            <button
+              v-if="!isSidePanel()"
+              type="button"
+              class="header-more-item"
+              role="menuitem"
+              v-on:click="onHeaderSidePanel()"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="14"
+                height="14"
+                aria-hidden="true"
+              >
+                <rect
+                  x="3"
+                  y="4"
+                  width="18"
+                  height="16"
+                  rx="2.5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.9"
+                />
+                <path
+                  d="M15 4v16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.9"
+                />
+              </svg>
+              <span>{{ i18n.open_side_panel || "Open side panel" }}</span>
+            </button>
+            <button
+              v-if="!isPopup()"
+              type="button"
+              class="header-more-item"
+              role="menuitem"
+              v-on:click="onHeaderPopOut()"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="14"
+                height="14"
+                aria-hidden="true"
+              >
+                <path
+                  d="M14 5h5v5m0-5-7 7M10 6H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-3"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.9"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              <span>{{ i18n.popout_window || "Pop out window" }}</span>
+            </button>
+          </div>
+        </Transition>
+      </div>
     </div>
   </header>
 </template>
@@ -102,6 +175,19 @@ import IconPlus from "../../../svg/plus.svg";
 import { isFirefox } from "../../browser";
 
 export default defineComponent({
+  data() {
+    return {
+      moreOpen: false,
+    };
+  },
+  mounted() {
+    document.addEventListener("click", this.closeMoreMenu);
+    document.addEventListener("keydown", this.onMoreKeydown);
+  },
+  beforeUnmount() {
+    document.removeEventListener("click", this.closeMoreMenu);
+    document.removeEventListener("keydown", this.onMoreKeydown);
+  },
   computed: {
     ...mapState(useStyleStore, ["style"]),
     ...mapState(useAccountsStore, ["defaultEncryption"]),
@@ -125,9 +211,55 @@ export default defineComponent({
     openBackupTab() {
       useCurrentViewStore().setTab("backup");
     },
+    closeMoreMenu() {
+      this.moreOpen = false;
+    },
+    onMoreKeydown(event: KeyboardEvent) {
+      if (event.key === "Escape" && this.moreOpen) {
+        this.moreOpen = false;
+      }
+    },
+    onHeaderSidePanel() {
+      this.moreOpen = false;
+      this.openSidePanel();
+    },
+    onHeaderPopOut() {
+      this.moreOpen = false;
+      this.popOut();
+    },
     isPopup() {
       const params = new URLSearchParams(document.location.search.substring(1));
       return params.get("popup");
+    },
+    isSidePanel() {
+      const params = new URLSearchParams(document.location.search.substring(1));
+      return params.get("sidepanel") === "1";
+    },
+    async openSidePanel() {
+      try {
+        const chromeApi = chrome as typeof chrome & {
+          sidePanel?: {
+            open?: (options: { windowId?: number }) => Promise<void>;
+          };
+        };
+        const firefoxApi = (globalThis as {
+          browser?: { sidebarAction?: { open?: () => Promise<void> } };
+        }).browser;
+        if (chromeApi.sidePanel?.open) {
+          const win = await chrome.windows.getCurrent();
+          await chromeApi.sidePanel.open({ windowId: win.id });
+          window.close();
+          return;
+        }
+        if (firefoxApi?.sidebarAction?.open) {
+          await firefoxApi.sidebarAction.open();
+          window.close();
+          return;
+        }
+      } catch {
+        // Fallback to detached panel below
+      }
+      this.popOut();
     },
     popOut() {
       let windowType;

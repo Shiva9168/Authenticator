@@ -31,6 +31,9 @@
         "page": "view/options.html",
         "open_in_tab": false
     },
+    "side_panel": {
+        "default_path": "view/popup.html?sidepanel=1"
+    },
     "storage": {
         "managed_schema": "schema.json"
     },
@@ -48,7 +51,8 @@
         "storage",
         "identity",
         "alarms",
-        "scripting"
+        "scripting",
+        "sidePanel"
     ],
     "optional_permissions": [
         "clipboardWrite",

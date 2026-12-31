@@ -43,6 +43,14 @@
     "page": "view/options.html",
     "open_in_tab": false
   },
+  "sidebar_action": {
+    "default_panel": "view/popup.html?sidepanel=1",
+    "default_title": "__MSG_extShortName__",
+    "default_icon": {
+      "19": "images/icon19.png",
+      "38": "images/icon38.png"
+    }
+  },
   "permissions": ["activeTab", "storage", "identity", "alarms", "scripting"],
   "optional_permissions": ["clipboardWrite"],
   "host_permissions": [
