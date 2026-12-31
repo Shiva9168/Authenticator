@@ -65,7 +65,7 @@ body {
 
 #import_info {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--text-md);
   line-height: 1.45;
   color: var(--bw-fg-body);
 
@@ -103,7 +103,7 @@ body {
   label {
     margin: 0 0 -1px 0;
     padding: 10px 14px;
-    font-size: 13px;
+    font-size: var(--text-md);
     font-weight: 600;
     text-align: center;
     display: inline-flex;
@@ -127,7 +127,7 @@ body {
   margin: 16px 28px 0 28px;
   padding: 9px 12px;
   border-radius: 8px;
-  font-size: 12.5px;
+  font-size: var(--text-base);
   line-height: 1.45;
   background: var(--bw-warning-soft);
   border: 1px solid var(--bw-warning-border);
@@ -143,7 +143,7 @@ body {
 
 .import-hint {
   margin: 0 0 12px 0;
-  font-size: 13px;
+  font-size: var(--text-md);
   line-height: 1.45;
   color: var(--bw-fg-body);
 }
@@ -188,14 +188,14 @@ body {
 }
 
 .dropzone-title {
-  font-size: 13.5px;
+  font-size: var(--text-md);
   font-weight: 600;
   color: var(--bw-fg-heading);
   margin-bottom: 2px;
 }
 
 .dropzone-hint {
-  font-size: 12px;
+  font-size: var(--text-base);
   color: var(--bw-fg-muted);
 }
 
@@ -209,7 +209,7 @@ body {
   border: 1px solid var(--bw-border-base);
   background: var(--bw-bg-secondary);
   color: var(--bw-fg-heading);
-  font-size: 12.5px;
+  font-size: var(--text-base);
   font-weight: 600;
 }
 
@@ -218,7 +218,7 @@ body {
   align-items: center;
   gap: 8px;
   margin-top: 12px;
-  font-size: 12px;
+  font-size: var(--text-base);
   color: var(--bw-fg-muted);
 
   svg {
@@ -256,7 +256,7 @@ body {
 }
 
 .file-card-name {
-  font-size: 13px;
+  font-size: var(--text-md);
   font-weight: 600;
   color: var(--bw-fg-heading);
   overflow: hidden;
@@ -269,7 +269,7 @@ body {
   align-items: center;
   gap: 4px;
   margin-top: 2px;
-  font-size: 11.5px;
+  font-size: var(--text-sm);
   color: var(--bw-fg-muted);
 }
 
@@ -281,7 +281,7 @@ body {
   border-radius: 6px;
   background: transparent;
   color: var(--bw-fg-muted);
-  font-size: 18px;
+  font-size: var(--text-otp);
   line-height: 1;
   cursor: pointer;
 
@@ -309,7 +309,7 @@ button:not(.password-toggle-btn):not(.import-status-close),
   border: 1px solid var(--bw-border-base);
   background: var(--bw-bg-tertiary);
   border-radius: 10px;
-  font-size: 14px;
+  font-size: var(--text-md);
   font-weight: 600;
   color: var(--bw-fg-heading);
   cursor: pointer;
@@ -356,7 +356,7 @@ button:not(.password-toggle-btn):not(.import-status-close),
     background: var(--bw-bg-primary);
     color: var(--bw-fg-heading);
     font-family: var(--bw-font-mono);
-    font-size: 13px;
+    font-size: var(--text-md);
     line-height: 1.5;
     font-variant-numeric: tabular-nums slashed-zero;
     resize: vertical;
@@ -417,7 +417,7 @@ button:not(.password-toggle-btn):not(.import-status-close),
 
   label {
     margin: 0;
-    font-size: 14px;
+    font-size: var(--text-md);
     font-weight: 500;
     color: var(--bw-fg-heading);
     cursor: pointer;
@@ -427,7 +427,7 @@ button:not(.password-toggle-btn):not(.import-status-close),
 .error_password {
   padding: 14px 16px;
   border-radius: 10px;
-  font-size: 14px;
+  font-size: var(--text-md);
   font-weight: 500;
   background: var(--bw-danger-soft);
   border: 1px solid var(--bw-danger);
@@ -495,7 +495,7 @@ button:not(.password-toggle-btn):not(.import-status-close),
   margin-top: 16px;
   padding: 12px 14px;
   border-radius: 10px;
-  font-size: 13.5px;
+  font-size: var(--text-md);
   font-weight: 500;
   display: flex;
   align-items: center;
@@ -526,7 +526,7 @@ button:not(.password-toggle-btn):not(.import-status-close),
   min-width: auto !important;
   height: 30px !important;
   padding: 0 12px !important;
-  font-size: 12.5px !important;
+  font-size: var(--text-base) !important;
   border-radius: 8px !important;
   background: var(--bw-bg-primary) !important;
   color: var(--bw-fg-heading) !important;
@@ -595,7 +595,7 @@ button:not(.password-toggle-btn):not(.import-status-close),
 
   .import-preview-text {
     margin: 0;
-    font-size: 13.5px;
+    font-size: var(--text-md);
     font-weight: 500;
     color: var(--bw-fg-heading);
   }
@@ -611,7 +611,7 @@ button:not(.password-toggle-btn):not(.import-status-close),
       height: 30px !important;
       margin: 0 !important;
       padding: 0 14px !important;
-      font-size: 12.5px !important;
+      font-size: var(--text-base) !important;
     }
 
     .button-primary {

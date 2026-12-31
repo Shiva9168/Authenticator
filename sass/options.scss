@@ -35,7 +35,7 @@ body {
 
 h2 {
   margin: 0 0 6px 0;
-  font-size: 16px;
+  font-size: var(--text-lg);
   font-weight: 600;
   letter-spacing: -0.015em;
   color: var(--bw-fg-heading);
@@ -43,7 +43,7 @@ h2 {
 
 .options-warning {
   margin: 0 0 12px 0;
-  font-size: 13px;
+  font-size: var(--text-md);
   line-height: 1.5;
   color: var(--bw-fg-body);
 }
@@ -69,7 +69,7 @@ h2 {
   }
 
   span {
-    font-size: 13.5px;
+    font-size: var(--text-md);
     line-height: 1.45;
     color: var(--bw-fg-heading);
   }
@@ -87,7 +87,7 @@ h2 {
   border: 1px solid #dc2626;
   background: rgba(220, 38, 38, 0.14);
   color: #dc2626;
-  font-size: 13.5px;
+  font-size: var(--text-md);
   font-weight: 600;
   cursor: pointer;
   user-select: none;
@@ -157,7 +157,7 @@ h2 {
 
 .options-done-text {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--text-lg);
   font-weight: 600;
   color: var(--bw-fg-heading);
 }
@@ -172,7 +172,7 @@ h2 {
   border: 1px solid var(--bw-border-base);
   background: var(--bw-bg-primary);
   color: var(--bw-fg-heading);
-  font-size: 13.5px;
+  font-size: var(--text-md);
   font-weight: 500;
   cursor: pointer;
   transition: background-color 160ms ease, border-color 160ms ease;
