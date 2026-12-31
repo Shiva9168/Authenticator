@@ -26,25 +26,25 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-height: 224px;
-  padding: 20px;
-  border-radius: 12px;
+  min-height: 196px;
+  padding: 16px;
+  border-radius: 10px;
   background: var(--bw-bg-secondary);
   border: 1px solid var(--bw-border-base);
 }
 
 h2 {
-  margin: 0 0 8px 0;
-  font-size: 18px;
+  margin: 0 0 6px 0;
+  font-size: 16px;
   font-weight: 600;
   letter-spacing: -0.015em;
   color: var(--bw-fg-heading);
 }
 
 .options-warning {
-  margin: 0 0 16px 0;
-  font-size: 13.5px;
-  line-height: 1.55;
+  margin: 0 0 12px 0;
+  font-size: 13px;
+  line-height: 1.5;
   color: var(--bw-fg-body);
 }
 
@@ -56,6 +56,7 @@ h2 {
   padding: 10px 12px;
   border-radius: 10px;
   background: var(--bw-bg-primary);
+  border: 1px solid transparent;
   cursor: pointer;
 
   input[type="checkbox"] {
