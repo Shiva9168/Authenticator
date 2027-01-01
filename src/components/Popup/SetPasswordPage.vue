@@ -27,29 +27,52 @@
       confirmMismatchError
     }}</span>
     <div class="security-actions" v-show="!enforcePassword">
-      <a-button
+      <button
+        type="button"
         id="security-save"
-        class="button-primary"
+        class="button button-primary"
+        :disabled="!canSavePassphrase"
         @click="changePassphrase()"
       >
         {{ i18n.ok }}
-      </a-button>
-      <a-button
+      </button>
+      <button
+        v-if="!!defaultEncryption"
+        type="button"
         id="security-remove"
-        class="button-danger-outline"
-        @click="removePassphrase()"
+        class="button button-danger-outline security-hold-btn"
+        :class="{ 'is-holding': isHolding }"
+        :disabled="!canRemovePassphrase"
+        :aria-busy="isHolding"
+        @pointerdown="startRemoveHold"
+        @pointerup="cancelRemoveHold"
+        @pointerleave="cancelRemoveHold"
+        @pointercancel="cancelRemoveHold"
+        @keydown.space.prevent="startRemoveHold"
+        @keydown.enter.prevent="startRemoveHold"
+        @keyup.space="cancelRemoveHold"
+        @keyup.enter="cancelRemoveHold"
+        @blur="cancelRemoveHold"
       >
-        {{ i18n.remove }}
-      </a-button>
+        <span
+          class="security-hold-fill"
+          :style="{ transform: `scaleX(${holdProgress})` }"
+          aria-hidden="true"
+        ></span>
+        <span class="security-hold-label">{{
+          isHolding ? i18n.hold_to_remove || "Hold to remove…" : i18n.remove
+        }}</span>
+      </button>
     </div>
-    <a-button
-      type="small"
-      class="button-primary"
+    <button
+      type="button"
+      class="button button-small button-primary"
       v-show="enforcePassword"
+      :disabled="!canSavePassphrase"
       @click="changePassphrase()"
     >
       {{ i18n.ok }}
-    </a-button>
+    </button>
   </div>
 </template>
 <script lang="ts">
@@ -61,15 +84,36 @@ import { useCurrentViewStore } from "../../store/CurrentView";
 import { useNotificationStore } from "../../store/Notification";
 import { useStyleStore } from "../../store/Style";
 
+const HOLD_DURATION_MS = 3000;
+
 export default defineComponent({
   data: function () {
     return {
       phrase: "",
       currentPhrase: "",
       confirm: "",
+      isHolding: false,
+      holdProgress: 0,
+      holdStartTime: 0,
+      holdRafId: 0,
     };
   },
+  beforeUnmount() {
+    this.cancelRemoveHold();
+  },
   computed: {
+    canSavePassphrase(): boolean {
+      if (this.defaultEncryption && !this.currentPhrase) {
+        return false;
+      }
+      if (!this.phrase || !this.confirm) {
+        return false;
+      }
+      return !this.passwordPolicyError && !this.confirmMismatchError;
+    },
+    canRemovePassphrase(): boolean {
+      return Boolean(this.defaultEncryption && this.currentPhrase);
+    },
     enforcePassword: function () {
       return useMenuStore().enforcePassword;
     },
@@ -117,7 +161,42 @@ export default defineComponent({
     },
   },
   methods: {
+    startRemoveHold() {
+      if (!this.canRemovePassphrase || this.isHolding) {
+        return;
+      }
+      this.isHolding = true;
+      this.holdProgress = 0;
+      this.holdStartTime = performance.now();
+      const tick = (now: number) => {
+        if (!this.isHolding) {
+          return;
+        }
+        const elapsed = now - this.holdStartTime;
+        this.holdProgress = Math.min(1, elapsed / HOLD_DURATION_MS);
+        if (this.holdProgress >= 1) {
+          this.isHolding = false;
+          this.holdRafId = 0;
+          this.holdProgress = 0;
+          this.removePassphrase();
+          return;
+        }
+        this.holdRafId = requestAnimationFrame(tick);
+      };
+      this.holdRafId = requestAnimationFrame(tick);
+    },
+    cancelRemoveHold() {
+      if (this.holdRafId) {
+        cancelAnimationFrame(this.holdRafId);
+        this.holdRafId = 0;
+      }
+      this.isHolding = false;
+      this.holdProgress = 0;
+    },
     async removePassphrase() {
+      if (!this.canRemovePassphrase) {
+        return;
+      }
       const currentViewStore = useCurrentViewStore();
       const notificationStore = useNotificationStore();
       currentViewStore.changeView("LoadingPage");
