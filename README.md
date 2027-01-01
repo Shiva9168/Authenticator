@@ -17,10 +17,14 @@ Manual / offline `.zip` packages are also available on [GitHub Releases](https:/
 
 ## Features
 
-- **Local Encryption:** Master password protection using Argon2id (`@noble/hashes/argon2` Web Worker) and Web Crypto `HKDF` + `AES-256-GCM` (`V4`), encrypting both OTP entries and cloud backup OAuth tokens.
-- **QR Scan & Autofill:** Scan QR codes directly from any tab and autofill matched codes.
-- **Backups & Sync:** Password-protected file exports/imports, browser sync, and cloud backups (Google Drive, Dropbox, OneDrive).
-- **Themes & Layout:** Light, Dark, Graphite, System, and High-Contrast themes, Compact Density mode, and monochrome or colored avatars.
+- **Local Encryption:** Optional master password protects your saved accounts and cloud tokens offline (requires your current password and a 3-second hold to remove).
+- **QR Scan & Autofill:** Scan QR codes directly from any webpage and autofill matching codes.
+- **Side Panel / Sidebar:** Keep AuthCycle open beside webpages from the header `⋯` menu.
+- **Organize & Copy Fast:** Groups, notes, category icons, search/sort (`Manual`, `A–Z`, `Z–A`), `1–9` quick copy, duplicate warnings, and **Hide Codes** masking until hovered.
+- **Backups & Sync:** Encrypted file exports/imports with drag-and-drop, browser sync, and Google Drive / Dropbox backup.
+- **Themes & Timers:** Light, OLED Dark, Graphite, System, and High-Contrast themes, Compact Density, and **Ring** or **Bar** timers.
+
+Technical encryption and architecture details live in the [Security & Encryption](https://authcycle.nyxkos.com/docs/dev-security) docs.
 
 ## Build Setup
 
