@@ -435,6 +435,11 @@ button:not(.password-toggle-btn):not(.import-status-close),
   text-align: center;
 }
 
+.import-card > .error_password {
+  margin: 12px 28px 24px 28px;
+  border-radius: 6px;
+}
+
 .import_file_passphrase {
   display: flex;
   flex-direction: column;
