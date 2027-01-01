@@ -40,16 +40,23 @@ function constantTimeEqual(a: Uint8Array, b: Uint8Array): boolean {
 
 export async function hashArgon2id(
   value: string,
-  salt: string | Uint8Array
+  salt: string | Uint8Array,
+  memKiB = ARGON_MEM_KIB,
+  time = ARGON_TIME
 ): Promise<string> {
+  const validParams =
+    (memKiB === 16384 && time === 1) || (memKiB === 19456 && time === 2);
+  if (!validParams) {
+    throw new Error("Unapproved Argon2id cost parameters");
+  }
   const saltBytes = typeof salt === "string" ? encoder.encode(salt) : salt;
   const derived = await argon2idAsync(value, saltBytes, {
-    t: ARGON_TIME,
-    m: ARGON_MEM_KIB,
+    t: time,
+    m: memKiB,
     p: ARGON_PARALLELISM,
     dkLen: ARGON_HASH_LEN,
   });
-  return `$argon2id$v=19$m=${ARGON_MEM_KIB},t=${ARGON_TIME},p=${ARGON_PARALLELISM}$${toBase64NoPad(
+  return `$argon2id$v=19$m=${memKiB},t=${time},p=${ARGON_PARALLELISM}$${toBase64NoPad(
     saltBytes
   )}$${toBase64NoPad(derived)}`;
 }
@@ -99,7 +106,7 @@ if (
     const requestId = message.requestId;
 
     if (message.action === "hash") {
-      hashArgon2id(message.value, message.salt)
+      hashArgon2id(message.value, message.salt, message.memKiB, message.time)
         .then((hash) => {
           workerScope.postMessage({ requestId, response: hash });
         })

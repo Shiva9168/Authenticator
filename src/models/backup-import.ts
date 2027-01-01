@@ -1,5 +1,6 @@
 import { Encryption } from "./encryption";
 import { decryptV4, deriveAesGcmKey, isV4Envelope } from "./crypto-v4";
+import { legacyDecrypt } from "./legacy-decrypt";
 import { argonHash, argonVerify } from "./password";
 import { EntryStorage } from "./storage";
 import { normalizeImportKeys } from "./import-keys";
@@ -76,11 +77,17 @@ export async function decryptBackupData(
         continue;
       }
 
-      if (!isV4Envelope(unknownStorageItem.data)) {
-        continue;
+      let decryptedJson: string | null = null;
+      if (isV4Envelope(unknownStorageItem.data)) {
+        const key = await deriveAesGcmKey(decryptKey, unknownStorageItem.keyId);
+        decryptedJson = await decryptV4(unknownStorageItem.data, key);
+      } else if (typeof unknownStorageItem.data === "string") {
+        // Upstream Authenticator (crypto-js AES-256-CBC "Salted__" framing)
+        decryptedJson = await legacyDecrypt(
+          unknownStorageItem.data,
+          decryptKey
+        );
       }
-      const key = await deriveAesGcmKey(decryptKey, unknownStorageItem.keyId);
-      const decryptedJson = await decryptV4(unknownStorageItem.data, key);
       if (!decryptedJson) {
         continue;
       }
@@ -115,7 +122,13 @@ async function findAndUnlockKey(
     return null;
   }
 
-  const rawHash = await argonHash(password, key.salt);
+  const paramMatch = /^\$argon2id\$v=19\$m=(16384|19456),t=(1|2),p=1\$/.exec(
+    key.hash
+  );
+  const memKiB = paramMatch ? Number(paramMatch[1]) : undefined;
+  const time = paramMatch ? Number(paramMatch[2]) : undefined;
+
+  const rawHash = await argonHash(password, key.salt, memKiB, time);
   if (!rawHash) {
     throw new Error("argon2 did not return a hash!");
   }

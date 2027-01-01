@@ -45,12 +45,16 @@ function sendArgonRequest<T>(payload: Record<string, unknown>): Promise<T> {
 
 export async function argonHash(
   value: string,
-  salt: string
+  salt: string,
+  memKiB?: number,
+  time?: number
 ): Promise<string | undefined> {
   return sendArgonRequest<string | undefined>({
     action: "hash",
     value,
     salt,
+    memKiB,
+    time,
   });
 }
 
