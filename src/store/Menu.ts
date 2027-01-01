@@ -6,8 +6,10 @@ import { resolveTheme } from "../utils";
 
 function resetPopupSize() {
   const search = document.location?.search?.substring(1) || "";
-  const isSidePanel = new URLSearchParams(search).get("sidepanel") === "1";
-  if (isSidePanel) {
+  const params = new URLSearchParams(search);
+  const isFluid =
+    params.get("sidepanel") === "1" || params.get("popup") === "true";
+  if (isFluid) {
     document.documentElement.style.setProperty("--bw-popup-width", "100%");
     document.documentElement.style.setProperty("--bw-popup-scale", "1");
   } else {

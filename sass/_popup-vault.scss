@@ -345,7 +345,7 @@
       font-variant-numeric: tabular-nums slashed-zero;
       font-feature-settings: "zero" 1, "tnum" 1;
       line-height: 1;
-      transform: translateY(-0.5px);
+      transform: translateY(0.5px);
       color: var(--bw-fg-heading);
       pointer-events: none;
     }
@@ -568,7 +568,7 @@
     .ring-countdown {
       font-size: 8px;
       line-height: 1;
-      transform: translateY(-0.5px);
+      transform: translateY(0.5px);
     }
 
     .pin,

@@ -167,7 +167,7 @@ async function init() {
   }
 
   const query = new URLSearchParams(document.location.search.substring(1));
-  if (query.get("sidepanel") === "1") {
+  if (query.get("sidepanel") === "1" || query.get("popup") === "true") {
     document.documentElement.classList.add("is-sidepanel");
     document.body.classList.add("is-sidepanel");
   }

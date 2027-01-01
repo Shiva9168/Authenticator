@@ -747,6 +747,7 @@ export default defineComponent({
         return;
       }
       event.preventDefault();
+      (document.activeElement as HTMLElement | null)?.blur?.();
       entryEl.click();
     },
     destroySortables() {

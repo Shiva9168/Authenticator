@@ -434,24 +434,17 @@ label {
 #menuBody {
   display: flex;
   flex-direction: column;
+  gap: 8px;
   min-height: 100%;
-  padding: 8px 0 6px 0;
+  padding: 8px 12px 6px 12px;
 
   .menuList {
-    margin: 6px 12px;
+    margin: 0;
     border-radius: var(--radius-lg);
     overflow: hidden;
     border: 1px solid var(--bw-border-base);
     background: var(--bw-bg-secondary);
     box-shadow: var(--bw-shadow-sm);
-
-    &:first-child {
-      margin-top: 0;
-    }
-
-    &:last-child {
-      margin-bottom: 0;
-    }
 
     .menu-link {
       display: block;
@@ -464,7 +457,7 @@ label {
       width: 100%;
       border: none;
       background: transparent;
-      padding: 11px 12px;
+      padding: 9px 12px;
       font-family: inherit;
       font-size: var(--text-md);
       font-weight: 500;
@@ -496,6 +489,11 @@ label {
         }
       }
 
+      &:active:not(:disabled) {
+        transform: none;
+        background: var(--bw-bg-tertiary);
+      }
+
       &:focus-visible {
         outline: 2px solid var(--bw-focus-ring);
         outline-offset: -2px;
@@ -516,7 +514,7 @@ label {
     font-size: var(--text-sm);
     text-align: center;
     margin: auto 0 0 0;
-    padding: 10px 0 4px 0;
+    padding: 6px 0 4px 0;
     color: var(--bw-fg-muted);
   }
 }
