@@ -11,7 +11,7 @@
         <input
           type="file"
           class="dropzone-input"
-          accept="application/json, text/plain"
+          accept="application/json, text/plain, .2fas"
           @change="importFile($event, true)"
         />
         <div class="dropzone-icon" aria-hidden="true">
@@ -35,7 +35,10 @@
             {{ i18n.import_drop_file || "Drop a backup file here" }}
           </div>
           <div class="dropzone-hint">
-            {{ i18n.import_file_accepts || "Supports .json and .txt backups" }}
+            {{
+              i18n.import_file_accepts ||
+              "Supports .json, .2fas, and .txt backups"
+            }}
           </div>
         </div>
         <span class="dropzone-btn">{{
@@ -180,6 +183,14 @@ import {
   getEntryDataFromOTPAuthPerLine,
   normalizeImportKeys,
 } from "../../models/backup-import";
+import {
+  decrypt2FasBackup,
+  decryptAegisVault,
+  detectExternalBackupFormat,
+  parse2FasPlaintext,
+  parseAegisPlaintext,
+  parseBitwardenJson,
+} from "../../models/external-importers";
 import { EntryStorage, EntryWriteRefusedError } from "../../models/storage";
 import { Encryption } from "../../models/encryption";
 
@@ -304,6 +315,8 @@ export default defineComponent({
         let failedCount = 0;
         let succeededCount = 0;
         const rawText = String(reader.result || "").trim();
+        let parsedJson: unknown = null;
+        let hasParsedJson = false;
         if (rawText.startsWith("otpauth")) {
           const result = await getEntryDataFromOTPAuthPerLine(rawText);
           importData = result.exportData;
@@ -311,10 +324,8 @@ export default defineComponent({
           succeededCount = result.succeededCount;
         } else {
           try {
-            importData = JSON.parse(rawText);
-            succeededCount = Object.keys(importData).filter(
-              (key) => ["key", "enc", "hash"].indexOf(key) === -1
-            ).length;
+            parsedJson = JSON.parse(rawText);
+            hasParsedJson = true;
           } catch (e) {
             if (!(e instanceof SyntaxError)) {
               console.warn(e);
@@ -326,42 +337,109 @@ export default defineComponent({
           }
         }
 
-        normalizeImportKeys(importData);
-
         let requiresPassphrase = false;
-        for (const hash in importData) {
-          const possibleEntry = importData[hash];
-          if (
-            !possibleEntry ||
-            typeof possibleEntry !== "object" ||
-            possibleEntry.dataType === "Key"
-          ) {
-            // don't try to import keys as an OTPEntry
-            continue;
-          }
+        let externalHandled = false;
 
-          if (possibleEntry.keyId || possibleEntry.encrypted) {
-            requiresPassphrase = true;
+        if (hasParsedJson) {
+          const external = detectExternalBackupFormat(parsedJson);
+          if (external) {
+            externalHandled = true;
+            if (external.format === "bitwarden" && external.encrypted) {
+              this.getFilePassphrase = false;
+              this.importFilePassphrase = "";
+              this.selectedFileName = "";
+              this.setStatus(
+                "Bitwarden encrypted exports are not supported. Export as unencrypted JSON instead.",
+                "danger",
+                false
+              );
+              return;
+            }
+            if (external.format === "ente" && external.encrypted) {
+              this.getFilePassphrase = false;
+              this.importFilePassphrase = "";
+              this.selectedFileName = "";
+              this.setStatus(
+                "Ente Auth encrypted exports are not supported yet. Export as unencrypted .txt instead.",
+                "danger",
+                false
+              );
+              return;
+            }
+
+            requiresPassphrase = external.encrypted;
             try {
-              const oldPassphrase = await this.getOldPassphrase();
-              if (!oldPassphrase) {
-                this.getFilePassphrase = false;
-                this.importFilePassphrase = "";
-                this.selectedFileName = "";
-                return;
+              let password: string | null = null;
+              if (external.encrypted) {
+                password = await this.getOldPassphrase();
+                if (!password) {
+                  this.getFilePassphrase = false;
+                  this.importFilePassphrase = "";
+                  this.selectedFileName = "";
+                  return;
+                }
               }
 
-              decryptedFileData = await decryptBackupData(
-                importData,
-                oldPassphrase
-              );
-
-              break;
+              if (external.format === "aegis") {
+                decryptedFileData = external.encrypted
+                  ? await decryptAegisVault(parsedJson, password as string)
+                  : await parseAegisPlaintext(parsedJson);
+              } else if (external.format === "twofas") {
+                decryptedFileData = external.encrypted
+                  ? await decrypt2FasBackup(parsedJson, password as string)
+                  : await parse2FasPlaintext(parsedJson);
+              } else if (external.format === "bitwarden") {
+                decryptedFileData = await parseBitwardenJson(parsedJson);
+              }
+              succeededCount = Object.keys(decryptedFileData).length;
             } catch {
-              break;
+              decryptedFileData = {};
             }
           } else {
-            decryptedFileData[hash] = possibleEntry;
+            importData = parsedJson as typeof importData;
+            succeededCount = Object.keys(importData).filter(
+              (key) => ["key", "enc", "hash"].indexOf(key) === -1
+            ).length;
+          }
+        }
+
+        if (!externalHandled) {
+          normalizeImportKeys(importData);
+
+          for (const hash in importData) {
+            const possibleEntry = importData[hash];
+            if (
+              !possibleEntry ||
+              typeof possibleEntry !== "object" ||
+              possibleEntry.dataType === "Key"
+            ) {
+              // don't try to import keys as an OTPEntry
+              continue;
+            }
+
+            if (possibleEntry.keyId || possibleEntry.encrypted) {
+              requiresPassphrase = true;
+              try {
+                const oldPassphrase = await this.getOldPassphrase();
+                if (!oldPassphrase) {
+                  this.getFilePassphrase = false;
+                  this.importFilePassphrase = "";
+                  this.selectedFileName = "";
+                  return;
+                }
+
+                decryptedFileData = await decryptBackupData(
+                  importData,
+                  oldPassphrase
+                );
+
+                break;
+              } catch {
+                break;
+              }
+            } else {
+              decryptedFileData[hash] = possibleEntry;
+            }
           }
         }
         this.getFilePassphrase = false;

@@ -296,7 +296,7 @@ body {
   justify-content: center;
 }
 
-button:not(.password-toggle-btn):not(.import-status-close),
+button:not(.password-toggle-btn):not(.import-status-close):not(.file-card-remove),
 .import_file label {
   display: inline-flex;
   align-items: center;
