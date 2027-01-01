@@ -94,8 +94,8 @@ let selectUid = 0;
 export default defineComponent({
   props: {
     label: { type: String },
-    value: { type: [String, Number] },
-    modelValue: { type: [String, Number] },
+    value: { type: [String, Number, Boolean] },
+    modelValue: { type: [String, Number, Boolean] },
     disabled: { type: Boolean },
     modelModifiers: {
       type: Object,
@@ -116,7 +116,7 @@ export default defineComponent({
     };
   },
   computed: {
-    currentValue(): string | number {
+    currentValue(): string | number | boolean {
       return this.modelValue !== undefined ? this.modelValue : this.value ?? "";
     },
     currentLabel(): string {

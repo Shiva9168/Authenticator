@@ -257,6 +257,23 @@ async function getTotp(text: string, silent = false, targetTabId?: number) {
       return false;
     }
 
+    if (!parsed.entry.issuer?.trim()) {
+      try {
+        const scannedTab = await chrome.tabs.get(id);
+        if (scannedTab?.url && /^https?:\/\//i.test(scannedTab.url)) {
+          const hostname = new URL(scannedTab.url).hostname.replace(
+            /^www\./i,
+            ""
+          );
+          if (hostname) {
+            parsed.entry.issuer = hostname;
+          }
+        }
+      } catch {
+        // Leave issuer empty to fall back to default OTP naming
+      }
+    }
+
     const entryData: { [hash: string]: RawOTPStorage } = {
       [parsed.entry.hash]: parsed.entry,
     };
