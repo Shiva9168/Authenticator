@@ -393,6 +393,7 @@ export default defineComponent({
       sortables: [] as Sortable[],
       renamingGroupKey: "",
       renamingGroupDraft: "",
+      renameInputEl: null as HTMLInputElement | null,
       openGroupMenuKey: "",
       groupFilterOpen: false,
     };
@@ -573,8 +574,13 @@ export default defineComponent({
     },
     setRenameInputRef(el: unknown) {
       if (el instanceof HTMLInputElement) {
-        el.focus();
-        el.select();
+        if (this.renameInputEl !== el) {
+          this.renameInputEl = el;
+          el.focus();
+          el.select();
+        }
+      } else {
+        this.renameInputEl = null;
       }
     },
     toggleGroupMenu(groupKey: string) {
