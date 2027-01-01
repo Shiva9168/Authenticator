@@ -23,6 +23,7 @@
       <a-text-input
         :label="i18n.note || 'Note'"
         v-model="newAccount.note"
+        :maxlength="120"
       ></a-text-input>
       <label>{{ i18n.icon || "Icon" }}</label>
       <div class="icon-picker-grid">
@@ -76,6 +77,7 @@
         <a-text-input
           :label="i18n.note || 'Note'"
           v-model="newAccount.note"
+          :maxlength="120"
         ></a-text-input>
         <label>{{ i18n.icon || "Icon" }}</label>
         <div class="icon-picker-grid">
@@ -304,7 +306,7 @@ export default defineComponent({
         );
       target.account = this.newAccount.account;
       target.group = this.newAccount.group.trim() || undefined;
-      target.note = this.newAccount.note.trim() || undefined;
+      target.note = this.newAccount.note.trim().slice(0, 120) || undefined;
       target.icon = this.newAccount.icon || undefined;
       if (
         accountsStore.groupFilter &&
@@ -395,7 +397,7 @@ export default defineComponent({
           digits: this.newAccount.digits,
           algorithm: this.newAccount.algorithm,
           group: this.newAccount.group.trim() || undefined,
-          note: this.newAccount.note.trim() || undefined,
+          note: this.newAccount.note.trim().slice(0, 120) || undefined,
           icon: this.newAccount.icon || undefined,
         },
         encryption

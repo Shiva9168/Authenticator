@@ -253,6 +253,14 @@ export default defineComponent({
           currentViewStore.changeView("SetPasswordPage");
           return;
         }
+        if (this.phrase === this.currentPhrase) {
+          notificationStore.ephermalMessage(
+            this.i18n.phrase_same_as_current ||
+              "New password must be different from your current password."
+          );
+          currentViewStore.changeView("SetPasswordPage");
+          return;
+        }
       }
 
       await useAccountsStore().changePassphrase(this.phrase);

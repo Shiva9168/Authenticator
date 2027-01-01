@@ -6,6 +6,7 @@
         :type="type === 'password' && showPassword ? 'text' : type || 'text'"
         class="input"
         :value="modelValue !== undefined ? modelValue : value"
+        :maxlength="maxlength"
         @input="onInput"
         @keyup.enter="$emit('enter')"
         ref="textInput"
@@ -53,7 +54,7 @@
 import { defineComponent } from "vue";
 
 export default defineComponent({
-  props: ["label", "value", "modelValue", "type", "autofocus"],
+  props: ["label", "value", "modelValue", "type", "autofocus", "maxlength"],
   emits: ["update:modelValue", "input", "enter"],
   data() {
     return {

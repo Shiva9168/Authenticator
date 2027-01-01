@@ -739,5 +739,8 @@
   },
   "hold_to_remove": {
     "message": "Hold to remove…"
+  },
+  "phrase_same_as_current": {
+    "message": "New password must be different from your current password."
   }
 }
